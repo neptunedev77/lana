@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { accuracy, isPerfect, points, rankTitle, speedDetail } from '../../shared/scoring.ts';
+
+describe('accuracy curve (spec §6.3)', () => {
+  const table: [number, number][] = [
+    [1.005, 99.0],
+    [1.01, 97.5],
+    [1.02, 93.9],
+    [1.03, 90.0],
+    [1.05, 82.1],
+    [1.1, 65.0],
+    [0.9, 61.9],
+    [1.2, 43.6],
+  ];
+  it.each(table)('%s× → %s%%', (ratio, pct) => {
+    expect(Math.abs(accuracy(ratio) - pct)).toBeLessThanOrEqual(0.1);
+  });
+  it('is 100 at 1× and symmetric in semitones', () => {
+    expect(accuracy(1)).toBe(100);
+    expect(accuracy(2 ** (1 / 12))).toBeCloseTo(accuracy(2 ** (-1 / 12)), 10);
+  });
+  it('points are pct × 10, max 1000', () => {
+    expect(points(1)).toBe(1000);
+    expect(points(1.03)).toBe(900);
+  });
+  it('perfect under 0.1 st', () => {
+    expect(isPerfect(1.005)).toBe(true);
+    expect(isPerfect(1.01)).toBe(false);
+    expect(speedDetail(1.032)).toBe('3.2% fast');
+    expect(speedDetail(0.96)).toBe('4.0% slow');
+  });
+  it('rank titles', () => {
+    expect(rankTitle(0)).toBe('Sad Girl');
+    expect(rankTitle(1999)).toBe('Sad Girl');
+    expect(rankTitle(2000)).toBe('Pretty When You Cry');
+    expect(rankTitle(3600)).toBe('Brooklyn Baby');
+    expect(rankTitle(4799)).toBe('Young and Beautiful');
+    expect(rankTitle(5000)).toBe('Born to Die');
+  });
+});

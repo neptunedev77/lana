@@ -1,0 +1,902 @@
+[
+  {
+    "id": "summertime-sadness",
+    "title": "Summertime Sadness",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440812085,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d1/64/e3/d164e3bb-aeb5-effb-a09c-d3775441c5b8/mzaf_3133376794831917475.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/summertime-sadness/1440811595?i=1440812085",
+    "source": "itunes"
+  },
+  {
+    "id": "young-and-beautiful",
+    "title": "Young and Beautiful",
+    "album": "The Great Gatsby",
+    "year": 2013,
+    "itunesTrackId": 1440857081,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d7/0b/8a/d70b8adf-8a27-aafa-76a4-f59200be9ab0/mzaf_6008955516336655319.plus.aac.p.m4a",
+    "albumKey": "the-great-gatsby",
+    "cover": {
+      "webp600": "/covers/the-great-gatsby.aca05f.webp",
+      "jpg600": "/covers/the-great-gatsby.aca05f.jpg",
+      "webp160": "/covers/the-great-gatsby.aca05f.160.webp",
+      "color": "#3A0613",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/e3/e3/13/e3e31393-abf5-e9b1-edc4-20ede35d0c75/13UMGIM43701.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/young-and-beautiful/1440856860?i=1440857081",
+    "source": "itunes"
+  },
+  {
+    "id": "video-games",
+    "title": "Video Games",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811817,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d2/15/5d/d2155d1d-0ec5-6918-57e0-a1cea36cb70b/mzaf_8368586371262139085.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/video-games/1440811595?i=1440811817",
+    "source": "itunes"
+  },
+  {
+    "id": "west-coast",
+    "title": "West Coast",
+    "album": "Ultraviolence",
+    "year": 2014,
+    "itunesTrackId": 1440831768,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f9/d4/40/f9d44064-6869-0d7e-8889-a0f1596087be/mzaf_6213377281212173018.plus.aac.p.m4a",
+    "albumKey": "ultraviolence",
+    "cover": {
+      "webp600": "/covers/ultraviolence.389452.webp",
+      "jpg600": "/covers/ultraviolence.389452.jpg",
+      "webp160": "/covers/ultraviolence.389452.160.webp",
+      "color": "#202020",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/57/0e/33/570e3338-56cd-1f57-5f18-512f9a0288cf/14UMGIM20259.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/west-coast/1440831284?i=1440831768",
+    "source": "itunes"
+  },
+  {
+    "id": "brooklyn-baby",
+    "title": "Brooklyn Baby",
+    "album": "Ultraviolence",
+    "year": 2014,
+    "itunesTrackId": 1440831762,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/66/d7/20/66d72041-0369-3ad0-d365-ed12c3144636/mzaf_17879942430436367.plus.aac.p.m4a",
+    "albumKey": "ultraviolence",
+    "cover": {
+      "webp600": "/covers/ultraviolence.389452.webp",
+      "jpg600": "/covers/ultraviolence.389452.jpg",
+      "webp160": "/covers/ultraviolence.389452.160.webp",
+      "color": "#202020",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/57/0e/33/570e3338-56cd-1f57-5f18-512f9a0288cf/14UMGIM20259.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/brooklyn-baby/1440831284?i=1440831762",
+    "source": "itunes"
+  },
+  {
+    "id": "born-to-die",
+    "title": "Born to Die",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811598,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/6b/e9/ae/6be9ae45-5930-f175-4255-f7cec038a97d/mzaf_12544396752987009434.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/born-to-die/1440811595?i=1440811598",
+    "source": "itunes"
+  },
+  {
+    "id": "say-yes-to-heaven",
+    "title": "Say Yes to Heaven",
+    "album": "Say Yes to Heaven",
+    "year": 2023,
+    "itunesTrackId": 1688315813,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ca/f9/11/caf911f4-6ea5-6889-37ec-8d2a3d050fce/mzaf_11121553984364330632.plus.aac.p.m4a",
+    "albumKey": "say-yes-to-heaven",
+    "cover": {
+      "webp600": "/covers/say-yes-to-heaven.395fe3.webp",
+      "jpg600": "/covers/say-yes-to-heaven.395fe3.jpg",
+      "webp160": "/covers/say-yes-to-heaven.395fe3.160.webp",
+      "color": "#A0A0A0",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/b2/20/8e/b2208e82-df49-5897-139d-39f4cdbc91a9/23UMGIM48049.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/say-yes-to-heaven/1688315711?i=1688315813",
+    "source": "itunes"
+  },
+  {
+    "id": "doin-time",
+    "title": "Doin' Time",
+    "album": "Norman Fucking Rockwell!",
+    "year": 2019,
+    "itunesTrackId": 1474669071,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e7/01/4c/e7014cde-da0c-f663-47af-3cd618af7c1a/mzaf_15735453951740842612.plus.aac.p.m4a",
+    "albumKey": "norman-fucking-rockwell",
+    "cover": {
+      "webp600": "/covers/norman-fucking-rockwell.72b00f.webp",
+      "jpg600": "/covers/norman-fucking-rockwell.72b00f.jpg",
+      "webp160": "/covers/norman-fucking-rockwell.72b00f.160.webp",
+      "color": "#201313",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/c6/5f/b9/c65fb9eb-da2f-89a9-b640-2fff1fc3a660/19UMGIM61350.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/doin-time/1474669063?i=1474669071",
+    "source": "itunes"
+  },
+  {
+    "id": "cinnamon-girl",
+    "title": "Cinnamon Girl",
+    "album": "Norman Fucking Rockwell!",
+    "year": 2019,
+    "itunesTrackId": 1474669074,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/80/61/6d/80616d56-8057-743f-b1d5-40c6926b1ad0/mzaf_15310435543583230596.plus.aac.p.m4a",
+    "albumKey": "norman-fucking-rockwell",
+    "cover": {
+      "webp600": "/covers/norman-fucking-rockwell.72b00f.webp",
+      "jpg600": "/covers/norman-fucking-rockwell.72b00f.jpg",
+      "webp160": "/covers/norman-fucking-rockwell.72b00f.160.webp",
+      "color": "#201313",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/c6/5f/b9/c65fb9eb-da2f-89a9-b640-2fff1fc3a660/19UMGIM61350.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/cinnamon-girl/1474669063?i=1474669074",
+    "source": "itunes"
+  },
+  {
+    "id": "diet-mountain-dew",
+    "title": "Diet Mountain Dew",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811820,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/39/fa/88/39fa88ff-9637-9f93-4277-77fb5f490c02/mzaf_10194583858999391513.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/diet-mountain-dew/1440811595?i=1440811820",
+    "source": "itunes"
+  },
+  {
+    "id": "radio",
+    "title": "Radio",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811832,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a5/5f/11/a55f11bf-39ab-b1c9-7cf0-bcaa8883338d/mzaf_435386415379031627.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/radio/1440811595?i=1440811832",
+    "source": "itunes"
+  },
+  {
+    "id": "national-anthem",
+    "title": "National Anthem",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811824,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/70/fb/f7/70fbf776-f9b0-2992-4413-8eff32128a5d/mzaf_6823331478217381713.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/national-anthem/1440811595?i=1440811824",
+    "source": "itunes"
+  },
+  {
+    "id": "blue-jeans",
+    "title": "Blue Jeans",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811815,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8a/f1/93/8af1933a-a277-842c-6d4a-9dfdd71f1575/mzaf_9386241024360205181.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/blue-jeans/1440811595?i=1440811815",
+    "source": "itunes"
+  },
+  {
+    "id": "dark-paradise",
+    "title": "Dark Paradise",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811827,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4a/f5/b5/4af5b5ad-b72d-fd66-a88c-8be42a504d7e/mzaf_17226742172044898980.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/dark-paradise/1440811595?i=1440811827",
+    "source": "itunes"
+  },
+  {
+    "id": "chemtrails-over-the-country-club",
+    "title": "Chemtrails Over the Country Club",
+    "album": "Chemtrails Over the Country Club",
+    "year": 2021,
+    "itunesTrackId": 1545567750,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1d/59/86/1d598640-7656-604c-6318-2ae1ed53ab59/mzaf_4388248553281826308.plus.aac.p.m4a",
+    "albumKey": "chemtrails-over-the-country-club",
+    "cover": {
+      "webp600": "/covers/chemtrails-over-the-country-club.23de78.webp",
+      "jpg600": "/covers/chemtrails-over-the-country-club.23de78.jpg",
+      "webp160": "/covers/chemtrails-over-the-country-club.23de78.160.webp",
+      "color": "#060606",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/74/79/c5/7479c518-a8ba-2054-b978-c87293194260/20UM1IM09851.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/chemtrails-over-the-country-club/1545567745?i=1545567750",
+    "source": "itunes"
+  },
+  {
+    "id": "art-deco",
+    "title": "Art Deco",
+    "album": "Honeymoon",
+    "year": 2015,
+    "itunesTrackId": 1440827855,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4a/eb/79/4aeb79f3-082f-db52-3c5f-ce8011bcfc04/mzaf_7046295694749755255.plus.aac.p.m4a",
+    "albumKey": "honeymoon",
+    "cover": {
+      "webp600": "/covers/honeymoon.63aa4b.webp",
+      "jpg600": "/covers/honeymoon.63aa4b.jpg",
+      "webp160": "/covers/honeymoon.63aa4b.160.webp",
+      "color": "#A0ADBA",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/a2/e1/35/a2e1350a-c739-dc75-93f5-b3e8b33d7d7e/15UMGIM44419.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/art-deco/1440827260?i=1440827855",
+    "source": "itunes"
+  },
+  {
+    "id": "ride",
+    "title": "Ride",
+    "album": "Paradise",
+    "year": 2012,
+    "itunesTrackId": 1440853135,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b9/5c/f9/b95cf98f-1c79-afc7-3ce7-50bdf580c281/mzaf_8912447481799919238.plus.aac.p.m4a",
+    "albumKey": "paradise",
+    "cover": {
+      "webp600": "/covers/paradise.13b420.webp",
+      "jpg600": "/covers/paradise.13b420.jpg",
+      "webp160": "/covers/paradise.13b420.160.webp",
+      "color": "#53606D",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/8e/9b/17/8e9b179c-b2de-4764-13d4-6cc2a134f124/00602537181506.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/ride/1440853031?i=1440853135",
+    "source": "itunes"
+  },
+  {
+    "id": "off-to-the-races",
+    "title": "Off to the Races",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811812,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/36/23/2b/36232bb6-33cc-1418-ff3f-870ed0d2adad/mzaf_584272540906295123.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/off-to-the-races/1440811595?i=1440811812",
+    "source": "itunes"
+  },
+  {
+    "id": "lolita",
+    "title": "Lolita",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811014,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/84/dd/f2/84ddf20c-ce3d-40a4-0c77-ce6331d1312e/mzaf_3926752079946538278.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/lolita/1440810064?i=1440811014",
+    "source": "itunes"
+  },
+  {
+    "id": "pretty-when-you-cry",
+    "title": "Pretty When You Cry",
+    "album": "Ultraviolence",
+    "year": 2014,
+    "itunesTrackId": 1440831778,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/fe/5a/3c/fe5a3c52-9e6d-d1be-6895-ace0e5a9449c/mzaf_5513476331880306243.plus.aac.p.m4a",
+    "albumKey": "ultraviolence",
+    "cover": {
+      "webp600": "/covers/ultraviolence.389452.webp",
+      "jpg600": "/covers/ultraviolence.389452.jpg",
+      "webp160": "/covers/ultraviolence.389452.160.webp",
+      "color": "#202020",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/57/0e/33/570e3338-56cd-1f57-5f18-512f9a0288cf/14UMGIM20259.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/pretty-when-you-cry/1440831284?i=1440831778",
+    "source": "itunes"
+  },
+  {
+    "id": "ultraviolence",
+    "title": "Ultraviolence",
+    "album": "Ultraviolence",
+    "year": 2014,
+    "itunesTrackId": 1440831566,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3c/e5/8c/3ce58c6a-d84f-8ae6-bf5b-604beec17f32/mzaf_12572287687422361210.plus.aac.p.m4a",
+    "albumKey": "ultraviolence",
+    "cover": {
+      "webp600": "/covers/ultraviolence.389452.webp",
+      "jpg600": "/covers/ultraviolence.389452.jpg",
+      "webp160": "/covers/ultraviolence.389452.160.webp",
+      "color": "#202020",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/57/0e/33/570e3338-56cd-1f57-5f18-512f9a0288cf/14UMGIM20259.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/ultraviolence/1440831284?i=1440831566",
+    "source": "itunes"
+  },
+  {
+    "id": "love",
+    "title": "Love",
+    "album": "Lust for Life",
+    "year": 2017,
+    "itunesTrackId": 1440899958,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/cb/55/f4/cb55f431-9770-630b-a8f7-bbf91ab2a8c0/mzaf_5679380577330623677.plus.aac.p.m4a",
+    "albumKey": "lust-for-life",
+    "cover": {
+      "webp600": "/covers/lust-for-life.bdda74.webp",
+      "jpg600": "/covers/lust-for-life.bdda74.jpg",
+      "webp160": "/covers/lust-for-life.bdda74.160.webp",
+      "color": "#BABAAD",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/fc/d3/81/fcd381c9-451f-0917-da01-06678a92b85c/17UMGIM90308.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/love/1440899893?i=1440899958",
+    "source": "itunes"
+  },
+  {
+    "id": "lust-for-life",
+    "title": "Lust for Life",
+    "album": "Lust for Life",
+    "year": 2017,
+    "itunesTrackId": 1440900135,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/13/bb/9a/13bb9a72-a740-e371-e687-940796bab4fd/mzaf_7391475158293304335.plus.aac.p.m4a",
+    "albumKey": "lust-for-life",
+    "cover": {
+      "webp600": "/covers/lust-for-life.bdda74.webp",
+      "jpg600": "/covers/lust-for-life.bdda74.jpg",
+      "webp160": "/covers/lust-for-life.bdda74.160.webp",
+      "color": "#BABAAD",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/fc/d3/81/fcd381c9-451f-0917-da01-06678a92b85c/17UMGIM90308.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/lust-for-life-feat-the-weeknd/1440899893?i=1440900135",
+    "source": "itunes"
+  },
+  {
+    "id": "norman-fucking-rockwell",
+    "title": "Norman Fucking Rockwell",
+    "album": "Norman Fucking Rockwell!",
+    "year": 2019,
+    "itunesTrackId": 1474669065,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/08/b4/ea/08b4ea80-3526-188c-452a-5b19e2d36a6b/mzaf_621708724116570008.plus.aac.p.m4a",
+    "albumKey": "norman-fucking-rockwell",
+    "cover": {
+      "webp600": "/covers/norman-fucking-rockwell.72b00f.webp",
+      "jpg600": "/covers/norman-fucking-rockwell.72b00f.jpg",
+      "webp160": "/covers/norman-fucking-rockwell.72b00f.160.webp",
+      "color": "#201313",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/c6/5f/b9/c65fb9eb-da2f-89a9-b640-2fff1fc3a660/19UMGIM61350.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/norman-f-g-rockwell/1474669063?i=1474669065",
+    "source": "itunes"
+  },
+  {
+    "id": "mariners-apartment-complex",
+    "title": "Mariners Apartment Complex",
+    "album": "Norman Fucking Rockwell!",
+    "year": 2019,
+    "itunesTrackId": 1474669066,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b5/ea/47/b5ea4788-3488-569f-ef03-0cbabb652940/mzaf_4848369982319742015.plus.aac.p.m4a",
+    "albumKey": "norman-fucking-rockwell",
+    "cover": {
+      "webp600": "/covers/norman-fucking-rockwell.72b00f.webp",
+      "jpg600": "/covers/norman-fucking-rockwell.72b00f.jpg",
+      "webp160": "/covers/norman-fucking-rockwell.72b00f.160.webp",
+      "color": "#201313",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/c6/5f/b9/c65fb9eb-da2f-89a9-b640-2fff1fc3a660/19UMGIM61350.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/mariners-apartment-complex/1474669063?i=1474669066",
+    "source": "itunes"
+  },
+  {
+    "id": "the-greatest",
+    "title": "The Greatest",
+    "album": "Norman Fucking Rockwell!",
+    "year": 2019,
+    "itunesTrackId": 1474669292,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/15/ea/99/15ea99b2-9ced-4b93-b7df-9ff8ac50e008/mzaf_8743882760504044867.plus.aac.p.m4a",
+    "albumKey": "norman-fucking-rockwell",
+    "cover": {
+      "webp600": "/covers/norman-fucking-rockwell.72b00f.webp",
+      "jpg600": "/covers/norman-fucking-rockwell.72b00f.jpg",
+      "webp160": "/covers/norman-fucking-rockwell.72b00f.160.webp",
+      "color": "#201313",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/c6/5f/b9/c65fb9eb-da2f-89a9-b640-2fff1fc3a660/19UMGIM61350.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/the-greatest/1474669063?i=1474669292",
+    "source": "itunes"
+  },
+  {
+    "id": "old-money",
+    "title": "Old Money",
+    "album": "Ultraviolence",
+    "year": 2014,
+    "itunesTrackId": 1440831982,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/53/8a/14/538a140c-289c-6bc3-387e-fd4eaf7bf8cc/mzaf_9716947097230373892.plus.aac.p.m4a",
+    "albumKey": "ultraviolence",
+    "cover": {
+      "webp600": "/covers/ultraviolence.389452.webp",
+      "jpg600": "/covers/ultraviolence.389452.jpg",
+      "webp160": "/covers/ultraviolence.389452.160.webp",
+      "color": "#202020",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/57/0e/33/570e3338-56cd-1f57-5f18-512f9a0288cf/14UMGIM20259.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/old-money/1440831284?i=1440831982",
+    "source": "itunes"
+  },
+  {
+    "id": "gods-and-monsters",
+    "title": "Gods & Monsters",
+    "album": "Paradise",
+    "year": 2012,
+    "itunesTrackId": 1440853573,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a6/2e/3b/a62e3b06-48e2-897d-1b3d-2b64d7c6ce4a/mzaf_17246440682836940175.plus.aac.p.m4a",
+    "albumKey": "paradise",
+    "cover": {
+      "webp600": "/covers/paradise.13b420.webp",
+      "jpg600": "/covers/paradise.13b420.jpg",
+      "webp160": "/covers/paradise.13b420.160.webp",
+      "color": "#53606D",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/8e/9b/17/8e9b179c-b2de-4764-13d4-6cc2a134f124/00602537181506.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/gods-monsters/1440853031?i=1440853573",
+    "source": "itunes"
+  },
+  {
+    "id": "carmen",
+    "title": "Carmen",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811835,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/43/d6/d9/43d6d92f-5705-bc24-19a7-1c7c328e44df/mzaf_16239659837850997480.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/carmen/1440811595?i=1440811835",
+    "source": "itunes"
+  },
+  {
+    "id": "million-dollar-man",
+    "title": "Million Dollar Man",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440811840,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5f/09/45/5f0945bc-618e-668d-6b10-5099028f5b8e/mzaf_11434814476138069703.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/million-dollar-man/1440811595?i=1440811840",
+    "source": "itunes"
+  },
+  {
+    "id": "without-you",
+    "title": "Without You",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440810996,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f8/f5/23/f8f523c6-b25b-3e5c-d278-12a275246b6f/mzaf_13044328608619795689.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/without-you/1440810064?i=1440810996",
+    "source": "itunes"
+  },
+  {
+    "id": "this-is-what-makes-us-girls",
+    "title": "This Is What Makes Us Girls",
+    "album": "Born to Die",
+    "year": 2012,
+    "itunesTrackId": 1440812088,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f8/cd/31/f8cd31aa-f229-b417-f2af-e68a27e5199b/mzaf_14673702803039842969.plus.aac.p.m4a",
+    "albumKey": "born-to-die",
+    "cover": {
+      "webp600": "/covers/born-to-die.fe1d34.webp",
+      "jpg600": "/covers/born-to-die.fe1d34.jpg",
+      "webp160": "/covers/born-to-die.fe1d34.160.webp",
+      "color": "#C6C6C6",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5f/d9/63/5fd96387-45fa-6b94-afd8-7b2c4a24a93b/11UMGIM38959.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/this-is-what-makes-us-girls/1440811595?i=1440812088",
+    "source": "itunes"
+  },
+  {
+    "id": "salvatore",
+    "title": "Salvatore",
+    "album": "Honeymoon",
+    "year": 2015,
+    "itunesTrackId": 1440828152,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0c/69/42/0c694295-0d65-a348-83b4-66dc81a3b157/mzaf_455671056781113301.plus.aac.p.m4a",
+    "albumKey": "honeymoon",
+    "cover": {
+      "webp600": "/covers/honeymoon.63aa4b.webp",
+      "jpg600": "/covers/honeymoon.63aa4b.jpg",
+      "webp160": "/covers/honeymoon.63aa4b.160.webp",
+      "color": "#A0ADBA",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/a2/e1/35/a2e1350a-c739-dc75-93f5-b3e8b33d7d7e/15UMGIM44419.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/salvatore/1440827260?i=1440828152",
+    "source": "itunes"
+  },
+  {
+    "id": "honeymoon",
+    "title": "Honeymoon",
+    "album": "Honeymoon",
+    "year": 2015,
+    "itunesTrackId": 1440827582,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2d/c0/b0/2dc0b02e-72a9-4cd9-d7dc-6511fc450254/mzaf_11091855957694434650.plus.aac.p.m4a",
+    "albumKey": "honeymoon",
+    "cover": {
+      "webp600": "/covers/honeymoon.63aa4b.webp",
+      "jpg600": "/covers/honeymoon.63aa4b.jpg",
+      "webp160": "/covers/honeymoon.63aa4b.160.webp",
+      "color": "#A0ADBA",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/a2/e1/35/a2e1350a-c739-dc75-93f5-b3e8b33d7d7e/15UMGIM44419.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/honeymoon/1440827260?i=1440827582",
+    "source": "itunes"
+  },
+  {
+    "id": "shades-of-cool",
+    "title": "Shades of Cool",
+    "album": "Ultraviolence",
+    "year": 2014,
+    "itunesTrackId": 1440831571,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/64/43/e5/6443e57c-6d32-9a77-b24b-5f3a9b40dc13/mzaf_367171601367147638.plus.aac.p.m4a",
+    "albumKey": "ultraviolence",
+    "cover": {
+      "webp600": "/covers/ultraviolence.389452.webp",
+      "jpg600": "/covers/ultraviolence.389452.jpg",
+      "webp160": "/covers/ultraviolence.389452.160.webp",
+      "color": "#202020",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/57/0e/33/570e3338-56cd-1f57-5f18-512f9a0288cf/14UMGIM20259.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/shades-of-cool/1440831284?i=1440831571",
+    "source": "itunes"
+  },
+  {
+    "id": "sad-girl",
+    "title": "Sad Girl",
+    "album": "Ultraviolence",
+    "year": 2014,
+    "itunesTrackId": 1440831774,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/99/63/5e/99635e85-df7e-eccf-358a-0874a494bcd1/mzaf_14904188977147332475.plus.aac.p.m4a",
+    "albumKey": "ultraviolence",
+    "cover": {
+      "webp600": "/covers/ultraviolence.389452.webp",
+      "jpg600": "/covers/ultraviolence.389452.jpg",
+      "webp160": "/covers/ultraviolence.389452.160.webp",
+      "color": "#202020",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/57/0e/33/570e3338-56cd-1f57-5f18-512f9a0288cf/14UMGIM20259.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/sad-girl/1440831284?i=1440831774",
+    "source": "itunes"
+  },
+  {
+    "id": "cherry",
+    "title": "Cherry",
+    "album": "Lust for Life",
+    "year": 2017,
+    "itunesTrackId": 1440900251,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/62/26/8a/62268a34-8a28-5633-ba97-43862047ba7f/mzaf_5861927694061453415.plus.aac.p.m4a",
+    "albumKey": "lust-for-life",
+    "cover": {
+      "webp600": "/covers/lust-for-life.bdda74.webp",
+      "jpg600": "/covers/lust-for-life.bdda74.jpg",
+      "webp160": "/covers/lust-for-life.bdda74.160.webp",
+      "color": "#BABAAD",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/fc/d3/81/fcd381c9-451f-0917-da01-06678a92b85c/17UMGIM90308.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/cherry/1440899893?i=1440900251",
+    "source": "itunes"
+  },
+  {
+    "id": "once-upon-a-dream",
+    "title": "Once Upon a Dream",
+    "album": "Maleficent",
+    "year": 2014,
+    "itunesTrackId": 1443557799,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/78/6c/a2/786ca2e5-014f-f811-c80b-dfa67f0af92a/mzaf_4102288626673299568.plus.aac.p.m4a",
+    "albumKey": "maleficent",
+    "cover": {
+      "webp600": "/covers/maleficent.6df50d.webp",
+      "jpg600": "/covers/maleficent.6df50d.jpg",
+      "webp160": "/covers/maleficent.6df50d.160.webp",
+      "color": "#060606",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/bd/da/91/bdda915c-d81c-2a0e-14bd-001f8031290b/00050087309565.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/once-upon-a-dream/1443557332?i=1443557799",
+    "source": "itunes"
+  },
+  {
+    "id": "happiness-is-a-butterfly",
+    "title": "Happiness Is a Butterfly",
+    "album": "Norman Fucking Rockwell!",
+    "year": 2019,
+    "itunesTrackId": 1474669295,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/35/a7/1d/35a71d3f-e086-d51d-7063-835f19f1beae/mzaf_18187205917829236026.plus.aac.p.m4a",
+    "albumKey": "norman-fucking-rockwell",
+    "cover": {
+      "webp600": "/covers/norman-fucking-rockwell.72b00f.webp",
+      "jpg600": "/covers/norman-fucking-rockwell.72b00f.jpg",
+      "webp160": "/covers/norman-fucking-rockwell.72b00f.160.webp",
+      "color": "#201313",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/c6/5f/b9/c65fb9eb-da2f-89a9-b640-2fff1fc3a660/19UMGIM61350.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/happiness-is-a-butterfly/1474669063?i=1474669295",
+    "source": "itunes"
+  },
+  {
+    "id": "venice-bitch",
+    "title": "Venice Bitch",
+    "album": "Norman Fucking Rockwell!",
+    "year": 2019,
+    "itunesTrackId": 1474669067,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/28/c7/c1/28c7c152-e1b6-01a4-81c4-a8e105052d33/mzaf_14096175702220349785.plus.aac.p.m4a",
+    "albumKey": "norman-fucking-rockwell",
+    "cover": {
+      "webp600": "/covers/norman-fucking-rockwell.72b00f.webp",
+      "jpg600": "/covers/norman-fucking-rockwell.72b00f.jpg",
+      "webp160": "/covers/norman-fucking-rockwell.72b00f.160.webp",
+      "color": "#201313",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/c6/5f/b9/c65fb9eb-da2f-89a9-b640-2fff1fc3a660/19UMGIM61350.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/venice-bitch/1474669063?i=1474669067",
+    "source": "itunes"
+  },
+  {
+    "id": "let-me-love-you-like-a-woman",
+    "title": "Let Me Love You Like a Woman",
+    "album": "Chemtrails Over the Country Club",
+    "year": 2021,
+    "itunesTrackId": 1545567752,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/82/6d/b6/826db61d-54e3-0e69-cbd4-63e07fc3e37a/mzaf_7440872795389074891.plus.aac.p.m4a",
+    "albumKey": "chemtrails-over-the-country-club",
+    "cover": {
+      "webp600": "/covers/chemtrails-over-the-country-club.23de78.webp",
+      "jpg600": "/covers/chemtrails-over-the-country-club.23de78.jpg",
+      "webp160": "/covers/chemtrails-over-the-country-club.23de78.160.webp",
+      "color": "#060606",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/74/79/c5/7479c518-a8ba-2054-b978-c87293194260/20UM1IM09851.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/let-me-love-you-like-a-woman/1545567745?i=1545567752",
+    "source": "itunes"
+  },
+  {
+    "id": "white-dress",
+    "title": "White Dress",
+    "album": "Chemtrails Over the Country Club",
+    "year": 2021,
+    "itunesTrackId": 1545567748,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/82/71/10/8271104c-3b18-ebc3-18c2-23ec2b7a0bf8/mzaf_7268430122174988591.plus.aac.p.m4a",
+    "albumKey": "chemtrails-over-the-country-club",
+    "cover": {
+      "webp600": "/covers/chemtrails-over-the-country-club.23de78.webp",
+      "jpg600": "/covers/chemtrails-over-the-country-club.23de78.jpg",
+      "webp160": "/covers/chemtrails-over-the-country-club.23de78.160.webp",
+      "color": "#060606",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/74/79/c5/7479c518-a8ba-2054-b978-c87293194260/20UM1IM09851.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/white-dress/1545567745?i=1545567748",
+    "source": "itunes"
+  },
+  {
+    "id": "aandw",
+    "title": "A&W",
+    "album": "Did You Know That There's a Tunnel Under Ocean Blvd",
+    "year": 2023,
+    "itunesTrackId": 1655349125,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/80/8b/ff/808bff24-2cac-a6bf-9436-3949a35ca518/mzaf_6092081624973776995.plus.aac.p.m4a",
+    "albumKey": "did-you-know-that-theres-a-tunnel-under-ocean-blvd",
+    "cover": {
+      "webp600": "/covers/did-you-know-that-theres-a-tunnel-under-ocean-blvd.eeba0f.webp",
+      "jpg600": "/covers/did-you-know-that-theres-a-tunnel-under-ocean-blvd.eeba0f.jpg",
+      "webp160": "/covers/did-you-know-that-theres-a-tunnel-under-ocean-blvd.eeba0f.160.webp",
+      "color": "#3A3A46",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/7c/c4/e5/7cc4e501-6b09-b379-bb54-a40de4615aa3/22UM1IM33313.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/a-w/1655349115?i=1655349125",
+    "source": "itunes"
+  },
+  {
+    "id": "did-you-know-that-theres-a-tunnel-under-ocean-blvd",
+    "title": "Did You Know That There's a Tunnel Under Ocean Blvd",
+    "album": "Did You Know That There's a Tunnel Under Ocean Blvd",
+    "year": 2023,
+    "itunesTrackId": 1655349122,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0e/17/33/0e173360-0278-72da-d1d5-698facbafe74/mzaf_8885845078650038491.plus.aac.p.m4a",
+    "albumKey": "did-you-know-that-theres-a-tunnel-under-ocean-blvd",
+    "cover": {
+      "webp600": "/covers/did-you-know-that-theres-a-tunnel-under-ocean-blvd.eeba0f.webp",
+      "jpg600": "/covers/did-you-know-that-theres-a-tunnel-under-ocean-blvd.eeba0f.jpg",
+      "webp160": "/covers/did-you-know-that-theres-a-tunnel-under-ocean-blvd.eeba0f.160.webp",
+      "color": "#3A3A46",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/7c/c4/e5/7cc4e501-6b09-b379-bb54-a40de4615aa3/22UM1IM33313.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/did-you-know-that-theres-a-tunnel-under-ocean-blvd/1655349115?i=1655349122",
+    "source": "itunes"
+  },
+  {
+    "id": "candy-necklace",
+    "title": "Candy Necklace",
+    "album": "Did You Know That There's a Tunnel Under Ocean Blvd",
+    "year": 2023,
+    "itunesTrackId": 1655349132,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e3/d7/cc/e3d7ccca-a4f1-9489-bf60-d24209337931/mzaf_14813441244286008932.plus.aac.p.m4a",
+    "albumKey": "did-you-know-that-theres-a-tunnel-under-ocean-blvd",
+    "cover": {
+      "webp600": "/covers/did-you-know-that-theres-a-tunnel-under-ocean-blvd.eeba0f.webp",
+      "jpg600": "/covers/did-you-know-that-theres-a-tunnel-under-ocean-blvd.eeba0f.jpg",
+      "webp160": "/covers/did-you-know-that-theres-a-tunnel-under-ocean-blvd.eeba0f.160.webp",
+      "color": "#3A3A46",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/7c/c4/e5/7cc4e501-6b09-b379-bb54-a40de4615aa3/22UM1IM33313.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/candy-necklace-feat-jon-batiste/1655349115?i=1655349132",
+    "source": "itunes"
+  },
+  {
+    "id": "high-by-the-beach",
+    "title": "High by the Beach",
+    "album": "Honeymoon",
+    "year": 2015,
+    "itunesTrackId": 1440827843,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/11/2f/0d/112f0da7-cad4-4cb4-0db5-5683a47312d2/mzaf_12286799584040762989.plus.aac.p.m4a",
+    "albumKey": "honeymoon",
+    "cover": {
+      "webp600": "/covers/honeymoon.63aa4b.webp",
+      "jpg600": "/covers/honeymoon.63aa4b.jpg",
+      "webp160": "/covers/honeymoon.63aa4b.160.webp",
+      "color": "#A0ADBA",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/a2/e1/35/a2e1350a-c739-dc75-93f5-b3e8b33d7d7e/15UMGIM44419.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/high-by-the-beach/1440827260?i=1440827843",
+    "source": "itunes"
+  },
+  {
+    "id": "watercolor-eyes",
+    "title": "Watercolor Eyes",
+    "album": "Euphoria",
+    "year": 2022,
+    "itunesTrackId": 1604633838,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/22/ec/f1/22ecf19e-58b3-eac8-63e1-68fcb6bcb2f4/mzaf_2888319295273608951.plus.aac.p.m4a",
+    "albumKey": "euphoria",
+    "cover": {
+      "webp600": "/covers/euphoria.49286d.webp",
+      "jpg600": "/covers/euphoria.49286d.jpg",
+      "webp160": "/covers/euphoria.49286d.160.webp",
+      "color": "#061313",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/e1/34/16/e134164f-4510-2386-9605-aed1ea1e4157/22UMGIM03617.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/watercolor-eyes-from-euphoria-an-original-hbo-series/1604633837?i=1604633838",
+    "source": "itunes"
+  },
+  {
+    "id": "blue-banisters",
+    "title": "Blue Banisters",
+    "album": "Blue Banisters",
+    "year": 2021,
+    "itunesTrackId": 1584675136,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9c/71/f5/9c71f5a0-8e73-87ba-1ed6-8e8a857c4737/mzaf_16217834251457714738.plus.aac.p.m4a",
+    "albumKey": "blue-banisters",
+    "cover": {
+      "webp600": "/covers/blue-banisters.8d037e.webp",
+      "jpg600": "/covers/blue-banisters.8d037e.jpg",
+      "webp160": "/covers/blue-banisters.8d037e.160.webp",
+      "color": "#C6C6BA",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/d3/d5/34/d3d53432-fa6d-f397-d385-1d9a7cf92710/21UMGIM86965.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/blue-banisters/1584675130?i=1584675136",
+    "source": "itunes"
+  },
+  {
+    "id": "bel-air",
+    "title": "Bel Air",
+    "album": "Paradise",
+    "year": 2012,
+    "itunesTrackId": 1440853599,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/12/f4/e3/12f4e3cd-0662-cf92-a883-5ac00edfcfdb/mzaf_300749375778281333.plus.aac.p.m4a",
+    "albumKey": "paradise",
+    "cover": {
+      "webp600": "/covers/paradise.13b420.webp",
+      "jpg600": "/covers/paradise.13b420.jpg",
+      "webp160": "/covers/paradise.13b420.160.webp",
+      "color": "#53606D",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/8e/9b/17/8e9b179c-b2de-4764-13d4-6cc2a134f124/00602537181506.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/bel-air/1440853031?i=1440853599",
+    "source": "itunes"
+  },
+  {
+    "id": "henry-come-on",
+    "title": "Henry, Come On",
+    "album": "Henry, Come On",
+    "year": 2025,
+    "itunesTrackId": 1807425306,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/34/8f/0b/348f0bd4-a75c-201b-27ca-4a3aa641dda1/mzaf_5583667530561934225.plus.aac.p.m4a",
+    "albumKey": "henry-come-on",
+    "cover": {
+      "webp600": "/covers/henry-come-on.577ae5.webp",
+      "jpg600": "/covers/henry-come-on.577ae5.jpg",
+      "webp160": "/covers/henry-come-on.577ae5.160.webp",
+      "color": "#BABAAD",
+      "remoteUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/47/71/d5/4771d524-b862-a085-014d-574a6fa91c6a/25UMGIM51219.rgb.jpg/600x600bb.jpg"
+    },
+    "trackViewUrl": "https://music.apple.com/us/album/henry-come-on/1807425305?i=1807425306",
+    "source": "itunes"
+  }
+]

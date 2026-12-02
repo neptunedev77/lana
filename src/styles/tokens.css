@@ -1,0 +1,22 @@
+:root {
+  --bg: #1b1216;
+  --surface: #241a1e;
+  --surface-2: #2e2126;
+  --border: #47333a;
+  --text: #eadbc8;
+  --muted: #a8968c;
+  --wine: #7a2234;
+  --wine-2: #9e3346;
+  --cherry: #c1121f;
+  --candle: #e8b062;
+  --brass: #b8925a;
+  --moss: #5e6b4f;
+  --rose: #c9879a;
+  --glow: radial-gradient(closest-side, rgb(232 176 98 / 0.18), transparent);
+
+  --font-display: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+  --font-body: 'Literata', Georgia, serif;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --shadow: 0 6px 18px rgb(8 3 5 / 0.55), 0 1px 0 rgb(232 176 98 / 0.06) inset;
+  --col: min(100vw, 480px);
+}

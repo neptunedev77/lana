@@ -1,0 +1,12 @@
+# private spec — never commit
+spec.md
+
+node_modules/
+dist/
+.vercel/
+.env
+.env.*
+*.log
+.DS_Store
+scripts/.cache/
+scripts/.resolve.log
