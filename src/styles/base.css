@@ -2454,7 +2454,15 @@ a:focus-visible {
   display: none;
 }
 
-/* Phones: the recap card is the hero of the results; the round list shrinks to a row of covers. */
+  /* The card already lists the songs; each round linked to Apple Music as it was played. */
+  .final-list {
+    display: none;
+  }
+.auth-back[hidden] {
+  display: none;
+}
+
+/* Phones: the recap card is the hero of the results and fills the panel. */
 .final-list .cover-link {
   display: block;
   border-radius: var(--r-xs);
@@ -2474,30 +2482,13 @@ a:focus-visible {
     width: auto;
     max-width: 100%;
   }
+  /* The card already lists the songs (each round linked to Apple Music as it was played). */
   .final-list {
-    flex: none;
-    width: 100%;
-    flex-direction: row;
-    justify-content: center;
-    gap: 12px;
-  }
-  .final-list li {
-    grid-template-columns: auto;
-    justify-items: center;
-    gap: 3px;
-  }
-  .final-list .t {
     display: none;
   }
   /* The whole card is the tap target here; the corner icon would sit on the wordmark. */
   .recap-expand {
     display: none;
-  }
-  .final-list .cover-slot {
-    width: 40px;
-  }
-  .final-list .p {
-    font-size: 12.5px;
   }
 }
 .auth-note.privacy {
