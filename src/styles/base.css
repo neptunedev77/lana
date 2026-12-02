@@ -2420,3 +2420,83 @@ a:focus-visible {
   outline: 2px solid var(--candle);
   outline-offset: -2px;
 }
+
+/* Sheets ride on top of the on-screen keyboard (--kb is set from visualViewport). */
+.sheet-wrap {
+  padding-bottom: var(--kb, 0px);
+  transition: padding-bottom 0.22s var(--ease);
+}
+.sheet.auth {
+  max-height: calc(100dvh - var(--kb, 0px) - 12px);
+  overflow-y: auto;
+}
+
+/* "Leaderboard · soon" on home, while accounts are off. */
+.link.soon {
+  cursor: default;
+  color: rgb(171 152 141 / 0.6);
+}
+.link.soon:hover {
+  color: rgb(171 152 141 / 0.6);
+}
+.soon-tag {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: var(--pill);
+  border: 1px solid rgb(232 176 98 / 0.3);
+  color: var(--candle);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.auth-back[hidden] {
+  display: none;
+}
+
+/* Phones: the recap card is the hero of the results; the round list shrinks to a row of covers. */
+.final-list .cover-link {
+  display: block;
+  border-radius: var(--r-xs);
+}
+@media (max-width: 520px) {
+  .final-body {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+  }
+  .recap-preview {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    width: auto;
+    max-width: 100%;
+  }
+  .final-list {
+    flex: none;
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+    gap: 12px;
+  }
+  .final-list li {
+    grid-template-columns: auto;
+    justify-items: center;
+    gap: 3px;
+  }
+  .final-list .t {
+    display: none;
+  }
+  /* The whole card is the tap target here; the corner icon would sit on the wordmark. */
+  .recap-expand {
+    display: none;
+  }
+  .final-list .cover-slot {
+    width: 40px;
+  }
+  .final-list .p {
+    font-size: 12.5px;
+  }
+}

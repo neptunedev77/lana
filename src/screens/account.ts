@@ -4,6 +4,7 @@
  */
 import { cleanHandle, validateGuestName, validateHandle, validatePin } from '../../shared/names.ts';
 import { ApiError, account, type BoardRow, checkHandle, leaderboard, me, type Me } from '../api/account.ts';
+import { ACCOUNTS } from '../features.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -66,6 +67,20 @@ let handleCheck: { handle: string; taken: boolean } | null = null;
 let pinMode: PinMode = 'login';
 let firstPin = '';
 
+// ───────────────────────── on-screen keyboard
+// Phones draw the keyboard over the page without moving fixed elements, so a bottom sheet ends up
+// under it. --kb is how much of the page the keyboard covers; sheets sit on top of it.
+const vv = window.visualViewport;
+if (vv) {
+  const fit = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    document.documentElement.style.setProperty('--kb', `${kb}px`);
+  };
+  vv.addEventListener('resize', fit);
+  vv.addEventListener('scroll', fit);
+  fit();
+}
+
 // ───────────────────────── steps
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -122,7 +137,10 @@ export function openAuth(opts: { start?: 'choose' | 'handle'; then?: () => void 
   el.handleNext.textContent = 'Continue';
   handleCheck = null;
   el.wrap.hidden = false;
-  show(opts.start ?? 'choose', 'fwd', false);
+  // Accounts off: the sheet is just the name step, with nothing to go back to.
+  el.guestForm.querySelector<HTMLElement>('.auth-back')!.hidden = !ACCOUNTS;
+  el.guestForm.querySelector<HTMLElement>('.auth-kicker')!.textContent = ACCOUNTS ? 'playing as a guest' : 'before you play';
+  show(ACCOUNTS ? (opts.start ?? 'choose') : 'guest', 'fwd', false);
 }
 
 function close() {
@@ -339,6 +357,7 @@ let boardSeq = 0;
 const cache = new Map<string, { rows: BoardRow[]; at: number }>();
 
 export function openBoard(which: 'week' | 'all' = board) {
+  if (!ACCOUNTS) return;
   el.board.hidden = false;
   void loadBoard(which);
 }

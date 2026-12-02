@@ -5,6 +5,7 @@
  * the session cookie itself is HttpOnly.
  */
 import type { RoundResult } from '../../shared/types.ts';
+import { ACCOUNTS } from '../features.ts';
 
 export interface Player {
   handle: string;
@@ -78,7 +79,8 @@ function readCached(): Player | null {
 }
 
 export const account = {
-  player: readCached(),
+  // With accounts off, a sign-in left over from earlier is ignored: everyone plays as a guest.
+  player: ACCOUNTS ? readCached() : null,
 
   onChange(fn: Listener) {
     listeners.add(fn);
@@ -97,6 +99,7 @@ export const account = {
 
   /** Confirms the session with the server. Offline keeps the cached player. */
   async refresh(): Promise<Me | null> {
+    if (!ACCOUNTS) return null;
     try {
       const me = await call<Me>('/api/me');
       this.set(me);

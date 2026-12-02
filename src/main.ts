@@ -16,6 +16,7 @@ import { newGame } from './api/client.ts';
 import { account, ApiError, pending, pendingFrom, type PendingScore, submitScore } from './api/account.ts';
 import { invalidateBoards, nav, openAuth, openBoard, renderWho } from './screens/account.ts';
 import { handleFromPath, renderProfile } from './screens/profile.ts';
+import { ACCOUNTS } from './features.ts';
 import { engine } from './audio/engine.ts';
 import { prefetch, sourceFor } from './audio/sources.ts';
 import { bindFader, renderFader } from './input/fader.ts';
@@ -164,6 +165,14 @@ function renderHome() {
 
 $('board-open').addEventListener('click', () => openBoard());
 $('final-board').addEventListener('click', () => openBoard());
+if (!ACCOUNTS) {
+  // The leaderboard is built but not live yet: home says so, results doesn't link to it.
+  const b = $<HTMLButtonElement>('board-open');
+  b.disabled = true;
+  b.classList.add('soon');
+  b.innerHTML = 'Leaderboard <span class="soon-tag">soon</span>';
+  $('final-board').hidden = true;
+}
 // A game picked for one player can't be saved by another, so a new sign-in picks a fresh one.
 account.onChange(() => {
   if (phase === 'home' || phase === 'final') prepareNextGame();
@@ -437,7 +446,8 @@ async function showFinal() {
   const token = game.spec.gameToken;
   submission = token ? pendingFrom(token, game.results) : null;
   ui.finalSignin.hidden = ui.finalRetry.hidden = true;
-  if (!token) setStatus('Played offline – not on the leaderboard');
+  if (!ACCOUNTS) setStatus('Leaderboard coming soon');
+  else if (!token) setStatus('Played offline – not on the leaderboard');
   else if (!account.player) {
     setStatus('Guest game – not on the leaderboard');
     ui.finalSignin.hidden = false;
@@ -449,6 +459,14 @@ async function showFinal() {
       const cs = document.createElement('div');
       cs.className = 'cover-slot';
       placeCover(cs, covers[i], game.songs[i]);
+      // The cover links to the song too: on phones the title column is hidden to give the recap room.
+      const coverLink = document.createElement('a');
+      coverLink.className = 'cover-link';
+      coverLink.href = game.songs[i].trackViewUrl;
+      coverLink.target = '_blank';
+      coverLink.rel = 'noopener';
+      coverLink.setAttribute('aria-label', `${game.songs[i].title} on Apple Music`);
+      coverLink.appendChild(cs);
       const t = document.createElement('div');
       t.className = 't';
       const title = document.createElement('span');
@@ -463,7 +481,7 @@ async function showFinal() {
       const p = document.createElement('span');
       p.className = 'p';
       p.textContent = `${r.pct.toFixed(1)}%`;
-      li.append(cs, t, p);
+      li.append(coverLink, t, p);
       return li;
     }),
   );
@@ -616,6 +634,7 @@ let profileReturn: 'home' | 'final' = 'home';
 const TITLE = document.title;
 
 function openProfile(handle: string, push = true) {
+  if (!ACCOUNTS) return;
   if (phase !== 'home' && phase !== 'final' && phase !== 'profile') return;
   if (phase !== 'profile') profileReturn = phase === 'final' ? 'final' : 'home';
   if (push && handleFromPath() !== handle) history.pushState({ lanaProfile: true }, '', `/@${handle}`);
@@ -834,7 +853,8 @@ async function boot() {
   table.visualRatio = 1;
   renderHome();
   const landing = handleFromPath(); // opened straight on lana.bleedcode.space/@handle
-  if (landing) openProfile(landing, false);
+  if (landing && ACCOUNTS) openProfile(landing, false);
+  else if (landing) history.replaceState(null, '', '/'); // profiles aren't live yet
   const fontsReady = Promise.all([
     document.fonts.load("700 40px 'Fraunces Variable'"),
     document.fonts.load('600 16px Literata'),
