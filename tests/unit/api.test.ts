@@ -10,6 +10,9 @@ import { POST as game } from '../../api/game.ts';
 import { POST as score } from '../../api/score.ts';
 import { GET as leaderboard } from '../../api/leaderboard.ts';
 import { GET as profile } from '../../api/profile.ts';
+import { POST as trackApi } from '../../api/track.ts';
+import { redis } from '../../api/_lib/redis.ts';
+import { day, gamesKey, visitorsKey } from '../../api/_lib/stats.ts';
 import { semitonesToRatio } from '../../shared/scoring.ts';
 import type { GameSpec } from '../../shared/types.ts';
 
@@ -214,5 +217,45 @@ describe("register limits", () => {
     // Other networks are unaffected, and signing in to an existing @ still works from this one.
     expect((await register(req("register", { handle: "fan_other", pin: "480913" }, "", "8.8.8.8"))).status).toBe(200);
     expect((await login(req("login", { handle: "fan_1", pin: "480913" }, "", ip))).status).toBe(200);
+  });
+});
+
+describe('play stats', () => {
+  const ctx = { deviceId: 'abc12345-device', source: 'instagram', device: 'mobile' };
+
+  it('counts events per day, with where visits came from', async () => {
+    expect((await trackApi(req('track', { kind: 'event', type: 'visit', ...ctx }))).status).toBe(204);
+    await trackApi(req('track', { kind: 'event', type: 'play', ...ctx }));
+    await trackApi(req('track', { kind: 'event', type: 'quit', round: 3, ...ctx }));
+    const stats = await redis().hgetall(`lana:stats:${day()}`);
+    expect(stats).toMatchObject({ visit: '1', play: '1', quit: '1', quit_r3: '1', 'src:instagram': '1', 'device:mobile': '1', 'country:??': '1' });
+    expect(await redis().smembers(visitorsKey(day()))).toEqual(['abc12345-device']);
+  });
+
+  it('refuses unknown events and buckets unknown sources', async () => {
+    expect((await trackApi(req('track', { kind: 'event', type: 'hack', ...ctx }))).status).toBe(400);
+    await trackApi(req('track', { kind: 'event', type: 'visit', ...ctx, source: 'evil.example' }));
+    expect(await redis().hgetall(`lana:stats:${day()}`)).toMatchObject({ 'src:other': '1' });
+  });
+
+  it('logs a finished guest game once, with name, score and IP', async () => {
+    const spec = (await (await game(req('game', { recentSongIds: [] }))).json()) as GameSpec;
+    vi.setSystemTime(Date.now() + 60_000);
+    const results = spec.rounds.map(() => ({ finalRatio: 1, durationMs: 10_000 }));
+    const body = { kind: 'game', gameToken: spec.gameToken, results, player: { kind: 'guest', name: ' Ana ' }, ...ctx };
+    expect((await trackApi(req('track', body, '', '81.20.1.9'))).status).toBe(204);
+    expect((await trackApi(req('track', body, '', '81.20.1.9'))).status).toBe(204); // resent: not logged twice
+    const logged = (await redis().lrange(gamesKey(day()), 0, -1)).map((x) => JSON.parse(x));
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({ name: 'Ana', ip: '81.20.1.9', total: 5000, deviceId: 'abc12345-device', source: 'instagram', device: 'mobile' });
+    expect(logged[0].rounds).toHaveLength(5);
+    expect(logged[0].rounds[0]).toMatchObject({ pct: 100, st: 0, ms: 10_000 });
+    expect(await redis().hgetall(`lana:stats:${day()}`)).toMatchObject({ finish: '1' });
+  });
+
+  it('refuses a game without a valid token', async () => {
+    const results = Array.from({ length: 5 }, () => ({ finalRatio: 1, durationMs: 10_000 }));
+    expect((await trackApi(req('track', { kind: 'game', gameToken: 'x.y', results, ...ctx }))).status).toBe(400);
+    expect(await redis().lrange(gamesKey(day()), 0, -1)).toEqual([]);
   });
 });

@@ -17,6 +17,7 @@ import { account, ApiError, pending, pendingFrom, type PendingScore, submitScore
 import { invalidateBoards, nav, openAuth, openBoard, renderWho } from './screens/account.ts';
 import { handleFromPath, renderProfile } from './screens/profile.ts';
 import { ACCOUNTS } from './features.ts';
+import { track, trackGame } from './api/track.ts';
 import { engine } from './audio/engine.ts';
 import { prefetch, sourceFor } from './audio/sources.ts';
 import { bindFader, renderFader } from './input/fader.ts';
@@ -219,6 +220,7 @@ async function startGame() {
   if (phase !== 'home' && phase !== 'final' && phase !== 'profile') return;
   engine.unlock(); // inside the tap (spec §7.1)
   if (!go('loading')) return;
+  track('play');
   const seq = ++gameSeq;
   ui.play.disabled = true;
   ui.homeHint.textContent = '';
@@ -241,6 +243,7 @@ async function startGame() {
     covers[0] = await coverPromises[0];
   } catch (e) {
     console.error(e);
+    track('audio_error');
     table.loading = false;
     ui.play.disabled = false;
     ui.homeHint.textContent = 'The record player needs a connection. Try again.';
@@ -445,6 +448,7 @@ async function showFinal() {
   countUp(1200, (t) => (ui.finalTotal.textContent = String(Math.round(total * t))));
   const token = game.spec.gameToken;
   submission = token ? pendingFrom(token, game.results) : null;
+  if (token) trackGame(token, game.results, account.who);
   ui.finalSignin.hidden = ui.finalRetry.hidden = true;
   if (!ACCOUNTS) setStatus('Leaderboard coming soon');
   else if (!token) setStatus('Played offline – not on the leaderboard');
@@ -574,6 +578,7 @@ async function flushPending() {
 
 async function saveRecap() {
   if (!recapFile) return;
+  track('save');
   const isMobile = matchMedia('(pointer: coarse)').matches;
   if (isMobile && navigator.canShare?.({ files: [recapFile] })) {
     try {
@@ -612,13 +617,17 @@ window.addEventListener('keydown', (e) => {
 });
 ui.share.addEventListener('click', async () => {
   if (!recapFile) return;
+  track('share');
   try {
     await navigator.share({ files: [recapFile], text: `I scored ${total} on lana — lana.bleedcode.space` });
   } catch {
     /* cancelled */
   }
 });
-ui.again.addEventListener('click', () => startGame());
+ui.again.addEventListener('click', () => {
+  track('again');
+  void startGame();
+});
 function goHome() {
   if (go('home')) {
     table.setLabel(homeCover);
@@ -749,13 +758,21 @@ function quitGame() {
   if (!nextGame) prepareNextGame();
 }
 
+// Closing the tab mid-game counts as leaving at that round.
+window.addEventListener('pagehide', () => {
+  if (phase === 'loading' || phase === 'intro' || phase === 'playing' || phase === 'revealing' || phase === 'result') track('leave', roundIdx + 1);
+});
+
 function pauseForInterruption() {
   openPause('away');
 }
 
 ui.pauseBtn.addEventListener('click', () => openPause('user'));
 ui.resume.addEventListener('click', () => void resumeGame());
-ui.quit.addEventListener('click', () => quitGame());
+ui.quit.addEventListener('click', () => {
+  track('quit', roundIdx + 1);
+  quitGame();
+});
 ui.restart.addEventListener('click', () => {
   quitGame();
   void startGame();
@@ -852,6 +869,7 @@ async function boot() {
   document.querySelector('.slot-home')!.appendChild(tableCanvas);
   table.visualRatio = 1;
   renderHome();
+  track('visit');
   const landing = handleFromPath(); // opened straight on lana.bleedcode.space/@handle
   if (landing && ACCOUNTS) openProfile(landing, false);
   else if (landing) history.replaceState(null, '', '/'); // profiles aren't live yet

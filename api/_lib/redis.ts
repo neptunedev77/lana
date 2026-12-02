@@ -16,6 +16,8 @@ export interface Store {
   incr(key: string, ttlSeconds: number): Promise<number>;
   hset(key: string, fields: Record<string, string>): Promise<void>;
   hgetall(key: string): Promise<Record<string, string> | null>;
+  /** HINCRBY. Returns the new value. */
+  hincrby(key: string, field: string, by: number): Promise<number>;
   sadd(key: string, member: string): Promise<void>;
   smembers(key: string): Promise<string[]>;
   /** ZADD GT: only raises a member's score. */
@@ -83,6 +85,9 @@ class UpstashStore implements Store {
     const out: Record<string, string> = {};
     for (let i = 0; i < flat.length; i += 2) out[flat[i]] = flat[i + 1];
     return out;
+  }
+  async hincrby(key: string, field: string, by: number) {
+    return this.cmd<number>('HINCRBY', key, field, by);
   }
   async sadd(key: string, member: string) {
     await this.cmd('SADD', key, member);
@@ -175,6 +180,14 @@ export class MemoryStore implements Store {
   async hgetall(key: string) {
     const h = this.live(key)?.v as Record<string, string> | undefined;
     return h ? { ...h } : null;
+  }
+  async hincrby(key: string, field: string, by: number) {
+    const e = this.live(key);
+    const h = { ...((e?.v as Record<string, string>) ?? {}) };
+    const n = Number(h[field] ?? 0) + by;
+    h[field] = String(n);
+    this.m.set(key, { v: h, exp: e ? e.exp : null });
+    return n;
   }
   async sadd(key: string, member: string) {
     const s = new Set((this.live(key)?.v as Set<string>) ?? []);

@@ -16,6 +16,9 @@ export const LIMITS = {
   /** Score submissions. */
   scorePlayer: { max: 20, window: 3600 },
   scoreIp: { max: 60, window: 3600 },
+  /** Stats: finished games logged and events counted, per IP. */
+  logGame: { max: 60, window: 3600 },
+  event: { max: 400, window: 3600 },
 } as const;
 
 type Kind = keyof typeof LIMITS;
