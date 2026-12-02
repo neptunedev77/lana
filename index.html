@@ -7,10 +7,12 @@
     <title>Lana — by bleedcode</title>
     <meta name="description" content="Spin the record back to the right speed. An unofficial Lana Del Rey fan game by bleedcode." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://audio-ssl.itunes.apple.com" crossorigin />
+    <link rel="dns-prefetch" href="https://audio-ssl.itunes.apple.com" />
     <style>
       /* Critical CSS: never a white flash (spec §8.5). */
       html, body { margin: 0; height: 100%; background: #141016; color: #eadbc8; overflow: hidden; }
-      #app { opacity: 0; transition: opacity 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+      #app { opacity: 0; transition: opacity 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
       html.ready #app { opacity: 1; }
       #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     </style>
@@ -20,21 +22,31 @@
     <div id="app">
       <!-- HOME -->
       <section class="screen" id="home" aria-label="Home">
-        <header class="wordmark">
-          <h1>lana<span class="ast" aria-hidden="true">*</span></h1>
-          <a class="by" href="https://bleedcode.space" target="_blank" rel="noopener">by bleedcode</a>
+        <header class="hero">
+          <h1 class="wordmark">lana</h1>
+          <p class="tagline">spin it back to the right speed</p>
         </header>
         <div class="slot slot-home"></div>
-        <div class="home-panel panel">
-          <p class="best" id="home-best">listen closely</p>
-          <button class="btn primary" id="play" type="button">Play</button>
+        <div class="home-card card">
+          <p class="best" id="home-best">five songs · one record · listen closely</p>
+          <button class="btn primary big" id="play" type="button">
+            <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+            Play
+          </button>
           <p class="hint" id="home-hint"></p>
-          <div class="links">
+          <p class="who" id="who"></p>
+          <div class="home-links">
             <button class="link" type="button" id="how-open">How to play</button>
+            <span aria-hidden="true">·</span>
+            <button class="link" type="button" id="board-open">Leaderboard</button>
           </div>
         </div>
-        <footer class="legal">
-          Unofficial fan game. Not affiliated with Lana Del Rey, Interscope or Polydor. Song previews provided courtesy of Apple.
+        <footer class="foot">
+          <a class="made-by" href="https://bleedcode.space" target="_blank" rel="noopener">
+            <span>a game by</span>
+            <span class="bc-logo" aria-label="bleedcode">bleed<span>code</span></span>
+          </a>
+          <p class="legal">Unofficial fan game. Not affiliated with Lana Del Rey, Interscope or Polydor. Song previews provided courtesy of Apple.</p>
         </footer>
       </section>
 
@@ -43,54 +55,82 @@
         <div class="topbar">
           <div class="dots" id="dots" aria-label="Rounds"><i></i><i></i><i></i><i></i><i></i></div>
           <div class="timer" id="timer" aria-live="off">60</div>
-          <div class="total"><span id="total">0</span></div>
+          <div class="topbar-right">
+            <div class="total"><span id="total">0</span><small>pts</small></div>
+            <button class="pause-btn" id="pause-btn" type="button" aria-label="Pause">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="6" width="3.6" height="12" rx="1.4" /><rect x="13.4" y="6" width="3.6" height="12" rx="1.4" /></svg>
+            </button>
+          </div>
         </div>
+
+        <div class="now card" id="now">
+          <div class="cover-slot" id="now-cover"></div>
+          <div class="now-meta">
+            <p class="now-title" id="now-title"></p>
+            <div class="now-sub">
+              <p class="now-album" id="now-album"></p>
+              <p class="orig-badge" id="chip"><span class="chip-dot"></span>Original speed</p>
+            </div>
+          </div>
+          <div class="bars" id="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+
         <div class="stage">
           <div class="slot slot-game"></div>
           <div class="fader" id="fader" role="slider" tabindex="0" aria-label="Speed" aria-valuetext="relative speed">
-            <div class="fader-slot"></div>
-            <div class="fader-handle" id="fader-handle"><span></span></div>
+            <span class="fader-end top" aria-hidden="true">faster <b>♯</b></span>
+            <div class="fader-track"></div>
+            <i class="fader-start l" aria-hidden="true"></i><i class="fader-start r" aria-hidden="true"></i>
+            <div class="fader-handle" id="fader-handle"></div>
+            <span class="fader-end bottom" aria-hidden="true">slower <b>♭</b></span>
           </div>
         </div>
+
         <div class="bottom">
-          <button class="btn primary lock" id="lock" type="button">Lock it in</button>
+          <button class="btn primary big lock" id="lock" type="button">Lock it in</button>
         </div>
 
-        <div class="intro" id="intro">
-          <p class="intro-round" id="intro-round">Round 1 / 5</p>
-          <p class="badge" id="intro-badge">VINYL</p>
-          <p class="intro-mode" id="intro-mode">pitch follows speed</p>
-          <h2 class="intro-title" id="intro-title"></h2>
+        <div class="intro card" id="intro">
+          <p class="intro-round" id="intro-round">Round 1 of 5</p>
+          <p class="intro-sub">listen closely</p>
         </div>
 
-        <div class="result panel" id="result" aria-live="polite">
-          <div class="result-top">
-            <div class="ring">
-              <svg viewBox="0 0 100 100" aria-hidden="true">
-                <circle class="ring-track" cx="50" cy="50" r="44" />
-                <circle class="ring-fill" id="ring-fill" cx="50" cy="50" r="44" />
-              </svg>
-              <span class="ring-pct" id="ring-pct">0.0%</span>
+        <div class="result card" id="result" aria-live="polite">
+          <div class="ticket">
+            <div class="ticket-stub">
+              <div class="cover-slot" id="result-cover"></div>
+              <p class="ticket-round" id="result-round">ROUND 1/5</p>
             </div>
-            <div class="result-text">
-              <p class="perfect" id="perfect">Perfect</p>
-              <p class="detail" id="detail"></p>
-              <p class="points"><span id="points">0</span> pts</p>
+            <div class="ticket-body">
+              <p class="ticket-title" id="result-title"></p>
+              <div class="ticket-score">
+                <span class="ticket-grade" id="grade">A</span>
+                <span class="ticket-pct"><span id="result-pct">0.0</span><small>%</small></span>
+              </div>
+              <p class="ticket-verdict" id="detail"></p>
             </div>
+            <span class="ticket-stamp" id="stamp">+<span id="points">0</span></span>
           </div>
-          <div class="song-card">
-            <div class="cover-slot" id="result-cover"></div>
-            <div class="song-meta">
-              <p class="song-title" id="result-title"></p>
-              <p class="song-album" id="result-album"></p>
-              <a class="apple" id="result-apple" target="_blank" rel="noopener">Listen on Apple Music</a>
-            </div>
-          </div>
-          <button class="btn primary" id="next" type="button">Next round</button>
+          <a class="apple" id="result-apple" target="_blank" rel="noopener">Listen on Apple Music ↗</a>
+          <button class="btn primary big" id="next" type="button">Next round</button>
         </div>
 
-        <div class="overlay" id="continue" hidden>
-          <button class="btn primary" type="button" id="continue-btn">Tap to continue</button>
+        <div class="pause-wrap" id="pause" hidden>
+          <div class="pause card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+            <p class="pause-kicker" id="pause-round">Round 1 of 5</p>
+            <h2 class="pause-title" id="pause-title">Paused</h2>
+            <p class="pause-sub" id="pause-sub">The clock is stopped.</p>
+            <div class="pause-stats">
+              <div><span id="pause-time">60</span><small>seconds left</small></div>
+              <div><span id="pause-total">0</span><small>points</small></div>
+            </div>
+            <button class="btn primary big" type="button" id="resume">Resume</button>
+            <div class="pause-row">
+              <button class="btn" type="button" id="restart">Restart</button>
+              <button class="btn ghost" type="button" id="quit">Quit</button>
+            </div>
+            <p class="pause-hint">Esc to resume</p>
+          </div>
         </div>
       </section>
 
@@ -101,11 +141,23 @@
           <p class="final-total"><span id="final-total">0</span><small>/5000</small></p>
           <p class="ribbon" id="final-rank">Sad Girl</p>
         </header>
-        <div class="final-body">
-          <div class="recap-preview"><canvas id="recap-preview" width="270" height="480"></canvas></div>
+        <div class="final-body card">
+          <div class="recap-preview" id="recap-open-area">
+            <canvas id="recap-preview" width="270" height="480"></canvas>
+            <button class="recap-expand" id="recap-open" type="button" aria-label="Open recap image">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6M3 3l7 7M15 21h6v-6M21 21l-7-7" /></svg>
+            </button>
+          </div>
           <ol class="final-list" id="final-list"></ol>
         </div>
-        <p class="status" id="final-status">Guest game – not on the leaderboard</p>
+        <div class="final-save">
+          <p class="status" id="final-status"></p>
+          <div class="final-save-actions">
+            <button class="link strong" type="button" id="final-signin" hidden>Save it with your @</button>
+            <button class="link" type="button" id="final-retry" hidden>Try again</button>
+            <button class="link" type="button" id="final-board">Leaderboard</button>
+          </div>
+        </div>
         <div class="final-actions">
           <div class="row">
             <button class="btn primary" id="save" type="button">Save image</button>
@@ -114,24 +166,192 @@
           <p class="hint" id="save-hint" hidden>Long-press the image to save it.</p>
           <div class="row">
             <button class="btn" id="again" type="button">Play again</button>
-            <button class="btn" id="home-btn" type="button">Home</button>
+            <button class="btn ghost" id="home-btn" type="button">Home</button>
           </div>
         </div>
-        <footer class="legal">
-          Unofficial fan game. Not affiliated with Lana Del Rey, Interscope or Polydor. Song previews provided courtesy of Apple.
+        <footer class="foot">
+          <p class="legal">Unofficial fan game. Not affiliated with Lana Del Rey, Interscope or Polydor. Song previews provided courtesy of Apple.</p>
         </footer>
       </section>
 
+      <!-- PROFILE: lana.bleedcode.space/@handle -->
+      <section class="screen" id="profile" aria-label="Profile">
+        <header class="prof-top">
+          <button class="auth-back" type="button" id="prof-back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
+          <a class="prof-brand" href="/" id="prof-home">lana</a>
+          <button class="icon-btn" type="button" id="prof-share" aria-label="Share profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" /><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13" /></svg></button>
+        </header>
+
+        <div class="prof-body" id="prof-body" data-state="loading">
+          <div class="prof-hero">
+            <div class="prof-record" aria-hidden="true"><div class="prof-label" id="prof-label"></div></div>
+            <h1 class="prof-handle" id="prof-handle">@</h1>
+            <p class="prof-since" id="prof-since">&nbsp;</p>
+            <p class="prof-ranks" id="prof-ranks"></p>
+          </div>
+
+          <div class="prof-missing" id="prof-missing">
+            <p class="prof-missing-title">Nobody has this @ yet</p>
+            <p class="prof-missing-sub">It could be yours. Play a game and claim it.</p>
+          </div>
+
+          <div class="prof-stats card" id="prof-stats">
+            <div><span id="ps-best">–</span><small>best score</small></div>
+            <div><span id="ps-avg">–</span><small>average</small></div>
+            <div><span id="ps-games">–</span><small>games</small></div>
+            <div><span id="ps-perfect">–</span><small>perfect rounds</small></div>
+          </div>
+
+          <div class="prof-high" id="prof-high">
+            <article class="prof-guess" id="pg-best">
+              <p class="prof-guess-kicker">closest guess</p>
+              <div class="prof-guess-row"><div class="cover-slot"></div><div class="prof-guess-text"><b></b><small></small></div><span class="prof-guess-pct"></span></div>
+            </article>
+            <article class="prof-guess worst" id="pg-worst">
+              <p class="prof-guess-kicker">furthest off</p>
+              <div class="prof-guess-row"><div class="cover-slot"></div><div class="prof-guess-text"><b></b><small></small></div><span class="prof-guess-pct"></span></div>
+            </article>
+          </div>
+
+          <div class="prof-games-wrap" id="prof-games-wrap">
+            <h2 class="prof-h">Recent games</h2>
+            <ol class="prof-games" id="prof-games"></ol>
+            <p class="prof-empty" id="prof-empty">No games yet.</p>
+          </div>
+        </div>
+
+        <div class="prof-actions">
+          <button class="btn primary big" type="button" id="prof-play">
+            <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+            Play
+          </button>
+          <p class="prof-toast" id="prof-toast" role="status"></p>
+        </div>
+      </section>
+
+      <!-- RECAP MODAL -->
+      <div class="recap-modal" id="recap-modal" hidden role="dialog" aria-label="Your recap">
+        <button class="btn recap-close" id="recap-close" type="button" aria-label="Close">×</button>
+        <div class="recap-modal-inner">
+          <img id="recap-img" alt="Your recap image" />
+          <div class="row">
+            <button class="btn primary" id="modal-save" type="button">Save image</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WHO'S PLAYING: guest name, or @handle + PIN, one step at a time -->
+      <div class="sheet-wrap" id="auth" hidden>
+        <div class="sheet card auth" role="dialog" aria-labelledby="auth-title">
+          <span class="grabber" aria-hidden="true"></span>
+          <div class="auth-stage" id="auth-stage">
+            <section class="auth-step" data-step="choose">
+              <div class="step-head">
+                <div class="step-titles">
+                  <h2 id="auth-title">Who’s listening?</h2>
+                </div>
+              </div>
+              <button class="choice" type="button" id="choose-handle">
+                <span class="choice-icon" aria-hidden="true">@</span>
+                <span class="choice-text"><b>Use your @</b><small>Leaderboard, profile, scores saved</small></span>
+                <svg class="choice-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" /></svg>
+              </button>
+              <button class="choice" type="button" id="choose-guest">
+                <span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6" /><path d="M5 19.5c1.2-3.6 4-5.4 7-5.4s5.8 1.8 7 5.4" /></svg></span>
+                <span class="choice-text"><b>Play as a guest</b><small>Just a name, not on the leaderboard</small></span>
+                <svg class="choice-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" /></svg>
+              </button>
+            </section>
+
+            <form class="auth-step" data-step="guest" id="guest-form" novalidate hidden>
+              <div class="step-head">
+                <button class="auth-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
+                <div class="step-titles">
+                  <p class="auth-kicker">playing as a guest</p>
+                  <h2>Your name</h2>
+                </div>
+              </div>
+              <input class="auth-input" id="guest-name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name" />
+              <p class="auth-msg" id="guest-error" role="alert">It goes on your results card.</p>
+              <button class="btn primary big" type="submit">Play</button>
+            </form>
+
+            <form class="auth-step" data-step="handle" id="handle-form" novalidate hidden>
+              <div class="step-head">
+                <button class="auth-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
+                <div class="step-titles">
+                  <p class="auth-kicker">new or returning</p>
+                  <h2>Your @</h2>
+                </div>
+              </div>
+              <label class="handle-field" id="handle-field">
+                <span class="handle-prefix" aria-hidden="true">lana.bleedcode.space/</span>
+                <span class="handle-at" aria-hidden="true">@</span>
+                <input id="handle-input" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="15" placeholder="yourname" aria-label="Your @" />
+                <span class="handle-icon" aria-hidden="true"></span>
+              </label>
+              <p class="auth-msg" id="handle-status" aria-live="polite">Letters, numbers, _ and .</p>
+              <button class="btn primary big" type="submit" id="handle-next" disabled>Continue</button>
+            </form>
+
+            <form class="auth-step" data-step="pin" id="pin-form" novalidate hidden>
+              <div class="step-head">
+                <button class="auth-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
+                <div class="step-titles">
+                  <p class="auth-kicker" id="pin-kicker">@ana</p>
+                  <h2 id="pin-title">Enter your PIN</h2>
+                </div>
+              </div>
+              <label class="pin" id="pin-boxes">
+                <input id="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" aria-label="6-digit PIN" />
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+              </label>
+              <p class="auth-msg" id="pin-error" role="alert"></p>
+            </form>
+
+            <section class="auth-step auth-done" data-step="done" hidden>
+              <span class="done-seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" /></svg></span>
+              <h2 class="done-handle" id="done-handle">@ana</h2>
+              <p class="done-url" id="done-url">lana.bleedcode.space/@ana</p>
+              <p class="auth-note">Remember your <strong>@</strong> and <strong>PIN</strong>. They’re how you sign in on another phone, and a PIN can’t be recovered.</p>
+              <button class="btn primary big" type="button" id="done-ok">Let’s play</button>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- LEADERBOARD -->
+      <div class="sheet-wrap" id="board" hidden>
+        <div class="sheet card board" role="dialog" aria-labelledby="board-title">
+          <span class="grabber" aria-hidden="true"></span>
+          <div class="board-head">
+            <h2 id="board-title">Leaderboard</h2>
+            <button class="icon-btn" type="button" id="board-refresh" aria-label="Refresh">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" /></svg>
+            </button>
+          </div>
+          <div class="seg" role="tablist" aria-label="Board">
+            <button type="button" role="tab" data-board="week" aria-selected="true">This week</button>
+            <button type="button" role="tab" data-board="all" aria-selected="false">All time</button>
+          </div>
+          <ol class="board-list" id="board-list"></ol>
+          <div class="board-me" id="board-me" hidden></div>
+          <p class="board-note" id="board-note"></p>
+          <button class="btn big" type="button" id="board-close">Close</button>
+        </div>
+      </div>
+
       <!-- HOW TO PLAY -->
       <div class="sheet-wrap" id="how" hidden>
-        <div class="sheet panel" role="dialog" aria-labelledby="how-title">
+        <div class="sheet card" role="dialog" aria-labelledby="how-title">
+          <span class="grabber" aria-hidden="true"></span>
           <h2 id="how-title">How to play</h2>
           <ol class="steps">
-            <li><strong>Listen.</strong> The record plays at the wrong speed.</li>
-            <li><strong>Adjust.</strong> Slide the brass fader, then turn the record to fine-tune.</li>
-            <li><strong>Lock it in.</strong> When it sounds right, lock it in. Five songs, one score.</li>
+            <li><span>1</span><p><strong>Listen.</strong> The record plays at the wrong speed.</p></li>
+            <li><span>2</span><p><strong>Adjust.</strong> Slide the fader until it sounds right.</p></li>
+            <li><span>3</span><p><strong>Lock it in.</strong> When it sounds right, lock it in. Five songs, one score.</p></li>
           </ol>
-          <button class="btn primary" type="button" id="how-close">Got it</button>
+          <button class="btn primary big" type="button" id="how-close">Got it</button>
         </div>
       </div>
     </div>

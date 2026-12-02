@@ -1,27 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTY, generateRounds, pickDirections, pickSongs, TEMPO_MAX_RATIO, TEMPO_MIN_RATIO } from '../../shared/difficulty.ts';
+import { DIFFICULTY, generateRounds, pickDirections, pickSongs } from '../../shared/difficulty.ts';
 import { mulberry32 } from '../../shared/rng.ts';
-import { semitonesToRatio } from '../../shared/scoring.ts';
 
 const ids = ['a', 'b', 'c', 'd', 'e'];
 
 describe('difficulty generator (spec §6.2)', () => {
-  it('offsets stay in range, modes follow the table, tempo is clamped', () => {
+  it('offsets stay in their round range', () => {
     for (let seed = 1; seed < 2000; seed++) {
       const rounds = generateRounds(mulberry32(seed), ids);
       rounds.forEach((r, i) => {
         const d = DIFFICULTY[i];
         const mag = Math.abs(r.startOffset);
         expect(mag).toBeLessThanOrEqual(d.maxOffset + 1e-9);
-        if (i < 2) expect(r.mode).toBe('vinyl');
-        if (i >= 3) expect(r.mode).toBe('tempo');
-        if (r.mode === 'tempo') {
-          const ratio = semitonesToRatio(r.startOffset);
-          expect(ratio).toBeGreaterThanOrEqual(TEMPO_MIN_RATIO - 1e-3);
-          expect(ratio).toBeLessThanOrEqual(TEMPO_MAX_RATIO + 1e-3);
-        } else {
-          expect(mag).toBeGreaterThanOrEqual(d.minOffset - 1e-9);
-        }
+        expect(mag).toBeGreaterThanOrEqual(d.minOffset - 1e-9);
         expect(r.hiddenFactor).toBeGreaterThanOrEqual(0.85);
         expect(r.hiddenFactor).toBeLessThanOrEqual(1.15);
       });

@@ -42,3 +42,28 @@ const RANKS: [number, string][] = [
 export function rankTitle(total: number): string {
   return RANKS.find(([min]) => total >= min)![1];
 }
+
+/** Letter grade for one round: S (perfect), A+, A, B, C, D, F. */
+export function roundGrade(finalRatio: number): string {
+  if (isPerfect(finalRatio)) return 'S';
+  const pct = accuracy(finalRatio);
+  return pct >= 95 ? 'A+' : pct >= 90 ? 'A' : pct >= 80 ? 'B' : pct >= 65 ? 'C' : pct >= 45 ? 'D' : 'F';
+}
+
+/** One short line about the guess, e.g. "So close, a touch slow". */
+export function roundVerdict(finalRatio: number): string {
+  if (isPerfect(finalRatio)) return 'Right on the groove';
+  const off = (finalRatio - 1) * 100;
+  const dir = off > 0 ? 'fast' : 'slow';
+  const a = Math.abs(off);
+  if (a < 1.5) return `Nearly there, a hair ${dir}`;
+  if (a < 4) return `So close, a touch ${dir}`;
+  if (a < 9) return `A little too ${dir}`;
+  return `Way too ${dir}`;
+}
+
+/** Letter grade for a whole game, from its average accuracy (total / 50). */
+export function gameGrade(total: number): string {
+  const pct = total / (ROUNDS * 10);
+  return pct >= 99 ? 'S' : pct >= 95 ? 'A+' : pct >= 90 ? 'A' : pct >= 80 ? 'B' : pct >= 65 ? 'C' : pct >= 45 ? 'D' : 'F';
+}

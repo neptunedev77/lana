@@ -1,30 +1,48 @@
 /**
- * Vertical pitch fader (spec §5.1): relative drag (the handle never jumps to the touch point),
- * linear in semitones, ±10 st around the round's start. No ticks, no numbers.
+ * The speed fader: one smooth vertical slider, no notches, no clicks.
+ * Relative drag that tracks the pointer 1:1: the handle never jumps to the touch point,
+ * and then moves exactly as far as the finger or mouse does.
  */
-import { FADER_RANGE_ST } from '../../shared/difficulty.ts';
-import type { Speed } from './speed.ts';
 
-export function bindFader(el: HTMLElement, handle: HTMLElement, speed: Speed) {
+export interface FaderOptions {
+  /** Half range, in value units (the centre is 0). */
+  range: number;
+  get: () => number;
+  set: (v: number) => void;
+  enabled: () => boolean;
+}
+
+/** The cap's centre rides the rail (.fader-track), clear of the labels at the ends. */
+function railOf(el: HTMLElement) {
+  return (el.querySelector('.fader-track') as HTMLElement | null) ?? el;
+}
+function travelOf(el: HTMLElement) {
+  return railOf(el).offsetHeight;
+}
+
+export function bindFader(el: HTMLElement, o: FaderOptions) {
   let pointer: number | null = null;
   let startY = 0;
   let startValue = 0;
 
   el.addEventListener('pointerdown', (e) => {
-    if (!speed.enabled || pointer !== null) return;
+    if (!o.enabled() || pointer !== null) return;
     pointer = e.pointerId;
-    el.setPointerCapture(e.pointerId);
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic events */
+    }
     startY = e.clientY;
-    startValue = speed.fader;
+    startValue = o.get();
     el.classList.add('dragging');
     el.focus({ preventScroll: true });
     e.preventDefault();
   });
   el.addEventListener('pointermove', (e) => {
     if (e.pointerId !== pointer) return;
-    const travel = el.clientHeight - handle.offsetHeight;
-    const dSt = (-(e.clientY - startY) / Math.max(1, travel)) * FADER_RANGE_ST * 2;
-    speed.setFader(startValue + dSt);
+    const travel = Math.max(1, travelOf(el));
+    o.set(startValue + ((startY - e.clientY) / travel) * o.range * 2); // up = faster
   });
   const end = (e: PointerEvent) => {
     if (e.pointerId !== pointer) return;
@@ -36,17 +54,19 @@ export function bindFader(el: HTMLElement, handle: HTMLElement, speed: Speed) {
   el.addEventListener(
     'wheel',
     (e) => {
-      if (!speed.enabled) return;
+      if (!o.enabled()) return;
       e.preventDefault();
-      speed.setFader(speed.fader + (e.deltaY < 0 ? 0.1 : -0.1));
+      const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? -e.deltaY : e.deltaX;
+      o.set(o.get() + Math.max(-1, Math.min(1, d / 100)) * o.range * 0.006);
     },
     { passive: false },
   );
 }
 
 /** Position the handle from state. Called from the rAF loop (transform only). */
-export function renderFader(el: HTMLElement, handle: HTMLElement, speed: Speed) {
-  const travel = el.clientHeight - handle.offsetHeight;
-  const t = (speed.fader + FADER_RANGE_ST) / (FADER_RANGE_ST * 2); // 0 bottom … 1 top
-  handle.style.transform = `translate3d(0, ${(1 - t) * travel}px, 0)`;
+export function renderFader(el: HTMLElement, handle: HTMLElement, value: number, range: number) {
+  const t = (value + range) / (range * 2); // 0 … 1
+  const rail = railOf(el);
+  const y = rail.offsetTop - handle.offsetHeight / 2 + (1 - t) * rail.offsetHeight;
+  handle.style.transform = `translate3d(0, ${y}px, 0)`;
 }

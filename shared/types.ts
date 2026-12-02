@@ -1,5 +1,3 @@
-export type Mode = 'vinyl' | 'tempo';
-
 export interface SongCover {
   webp600: string;
   jpg600: string;
@@ -25,7 +23,6 @@ export interface Song {
 
 export interface RoundSpec {
   songId: string;
-  mode: Mode;
   /** Semitones of offset from the true speed at round start (0 = correct). */
   startOffset: number;
   /** Visual spin multiplier in [0.85, 1.15] so the record speed can't be used to solve the round. */
@@ -40,7 +37,6 @@ export interface GameSpec {
 
 export interface RoundResult {
   songId: string;
-  mode: Mode;
   startOffset: number;
   finalRatio: number;
   durationMs: number;

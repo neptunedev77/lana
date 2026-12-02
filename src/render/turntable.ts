@@ -44,6 +44,9 @@ export class Turntable {
   private spinTarget = 1;
   /** Tonearm wobble amount (0..1), symmetric: from change since round start, never from 1×. */
   wobble = 0;
+  /** 0 = stylus on the record, 1 = lifted. Eased toward `armLiftTarget`. */
+  armLift = 0;
+  armLiftTarget = 0;
   /** Show a subtle loading shimmer over the label. */
   loading = false;
 
@@ -75,12 +78,13 @@ export class Turntable {
     this.dpr = Math.min(DPR_MAX, window.devicePixelRatio || 1);
     this.canvas.width = Math.max(1, Math.round(s.w * this.dpr));
     this.canvas.height = Math.max(1, Math.round(s.h * this.dpr));
-    const pw = s.w * 0.94;
-    const ph = Math.min(s.h * 0.9, pw * 1.12);
-    const px = s.w * 0.03;
+    // Compact rounded base hugging the record; room on the right for the tonearm pivot.
+    const r = Math.min(s.w * 0.392, s.h * 0.4);
+    const pw = r * 2.5;
+    const ph = r * 2.4;
+    const px = (s.w - pw) / 2;
     const py = (s.h - ph) / 2;
-    const r = Math.min(pw * 0.4, ph * 0.4);
-    this.geo = { w: s.w, h: s.h, px, py, pw, ph, cx: px + pw * 0.46, cy: py + ph * 0.47, r };
+    this.geo = { w: s.w, h: s.h, px, py, pw, ph, cx: px + r * 1.17, cy: py + r * 1.17, r };
     this.renderPlinth();
     this.renderRecord();
     this.renderSheen();
@@ -98,30 +102,39 @@ export class Turntable {
   private renderPlinth() {
     const { w, h, cx, cy, r, px: x0, py: y0, pw, ph } = this.geo;
     const [c, g] = this.offscreen(w, h);
-    // Soft warm shadow under the plinth.
+    const rad = r * 0.22;
+    // Candle glow pooled behind the base.
+    const halo = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.9);
+    halo.addColorStop(0, 'rgba(232,176,98,0.16)');
+    halo.addColorStop(1, 'rgba(232,176,98,0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, w, h);
+    // Soft shadow under the base.
     g.save();
-    g.shadowColor = 'rgba(0,0,0,0.55)';
-    g.shadowBlur = 24;
-    g.shadowOffsetY = 10;
+    g.shadowColor = 'rgba(6,2,4,0.7)';
+    g.shadowBlur = 34;
+    g.shadowOffsetY = 14;
+    g.beginPath();
+    g.roundRect(x0, y0, pw, ph, rad);
     g.fillStyle = '#3A2418';
-    g.fillRect(x0, y0, pw, ph);
+    g.fill();
     g.restore();
-    // Walnut base + grain.
-    const wood = g.createLinearGradient(x0, y0, x0 + pw, y0 + ph);
-    wood.addColorStop(0, '#4A2E1F');
-    wood.addColorStop(0.5, '#3B2418');
-    wood.addColorStop(1, '#2C1A12');
-    g.fillStyle = wood;
-    g.fillRect(x0, y0, pw, ph);
+    // Walnut + grain.
+    const wood = g.createLinearGradient(x0, y0, x0 + pw * 0.4, y0 + ph);
+    wood.addColorStop(0, '#5A3825');
+    wood.addColorStop(0.55, '#432819');
+    wood.addColorStop(1, '#2E1B12');
     g.save();
     g.beginPath();
-    g.rect(x0, y0, pw, ph);
+    g.roundRect(x0, y0, pw, ph, rad);
     g.clip();
+    g.fillStyle = wood;
+    g.fillRect(x0, y0, pw, ph);
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 60; i++) {
       const y = y0 + rnd() * ph;
-      g.strokeStyle = `rgba(${rnd() < 0.5 ? '20,10,6' : '110,70,45'},${0.05 + rnd() * 0.08})`;
+      g.strokeStyle = `rgba(${rnd() < 0.5 ? '20,10,6' : '120,78,50'},${0.04 + rnd() * 0.07})`;
       g.lineWidth = 0.5 + rnd() * 1.5;
       g.beginPath();
       g.moveTo(x0, y);
@@ -129,26 +142,25 @@ export class Turntable {
       for (let x = x0; x <= x0 + pw; x += 12) g.lineTo(x, y + Math.sin(x * 0.02 + i) * amp * 0.3 + Math.sin(x * 0.004 + i * 3) * amp);
       g.stroke();
     }
-    g.restore();
-    // Inner bevel + brass hairline.
-    g.strokeStyle = 'rgba(0,0,0,0.5)';
-    g.lineWidth = 2;
-    g.strokeRect(x0 + 1, y0 + 1, pw - 2, ph - 2);
-    g.strokeStyle = 'rgba(184,146,90,0.35)';
-    g.lineWidth = 1;
-    g.strokeRect(x0 + 6, y0 + 6, pw - 12, ph - 12);
-    // Candle glow pooled on the plinth (upper right).
-    const glow = g.createRadialGradient(x0 + pw * 0.85, y0 + ph * 0.1, 0, x0 + pw * 0.85, y0 + ph * 0.1, pw * 0.75);
-    glow.addColorStop(0, 'rgba(232,176,98,0.22)');
-    glow.addColorStop(1, 'rgba(232,176,98,0)');
-    g.fillStyle = glow;
+    // Warm top light + soft inner edge.
+    const top = g.createLinearGradient(0, y0, 0, y0 + ph);
+    top.addColorStop(0, 'rgba(255,215,160,0.10)');
+    top.addColorStop(0.3, 'rgba(255,215,160,0)');
+    top.addColorStop(1, 'rgba(0,0,0,0.25)');
+    g.fillStyle = top;
     g.fillRect(x0, y0, pw, ph);
+    g.restore();
+    g.beginPath();
+    g.roundRect(x0 + 0.5, y0 + 0.5, pw - 1, ph - 1, rad);
+    g.strokeStyle = 'rgba(255,220,170,0.12)';
+    g.lineWidth = 1;
+    g.stroke();
     // Platter.
     g.beginPath();
     g.arc(cx, cy, r * 1.05, 0, Math.PI * 2);
     g.fillStyle = '#1A1214';
     g.fill();
-    g.strokeStyle = 'rgba(184,146,90,0.55)';
+    g.strokeStyle = 'rgba(196,154,94,0.35)';
     g.lineWidth = 1.2;
     g.stroke();
     // Tonearm base + rest.
@@ -159,12 +171,14 @@ export class Turntable {
     g.fill();
     g.strokeStyle = 'rgba(184,146,90,0.6)';
     g.stroke();
+    g.beginPath();
+    g.roundRect(ax - r * 0.04, ay + r * 0.95, r * 0.08, r * 0.16, r * 0.04);
     g.fillStyle = '#6B5235';
-    g.fillRect(ax + r * 0.02, ay + r * 0.95, r * 0.08, r * 0.14);
+    g.fill();
     // Two little brass knobs (bottom-right).
     for (const k of [0, 1]) {
-      const kx = x0 + pw - r * 0.18 - k * r * 0.26;
-      const ky = y0 + ph - r * 0.16;
+      const kx = x0 + pw - r * 0.17;
+      const ky = y0 + ph - r * 0.2 - k * r * 0.24;
       g.beginPath();
       g.arc(kx, ky, r * 0.07, 0, Math.PI * 2);
       const kg = g.createRadialGradient(kx - 2, ky - 2, 1, kx, ky, r * 0.07);
@@ -177,8 +191,8 @@ export class Turntable {
   }
 
   private pivot(): [number, number] {
-    const { px, py, pw, ph } = this.geo;
-    return [px + pw * 0.88, py + Math.min(ph * 0.12, pw * 0.13)];
+    const { px, py, pw, r } = this.geo;
+    return [px + pw - r * 0.17, py + r * 0.2];
   }
 
   private renderRecord() {
@@ -269,6 +283,7 @@ export class Turntable {
     this.angle += dt * ((RPM / 60) * Math.PI * 2) * this.visualRatio * this.spin;
     this.angle %= Math.PI * 2;
     this.cat.update(dt, reduced);
+    this.armLift += (this.armLiftTarget - this.armLift) * (1 - Math.exp(-dt / 0.12));
 
     const g = this.g;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -298,30 +313,33 @@ export class Turntable {
 
     this.drawTonearm(g, time);
     const { px, py, pw, ph } = this.geo;
-    const cs = Math.min(pw * 0.3, ph * 0.3);
-    this.cat.draw(g, px + cs * 0.38, Math.min(h - 2, py + ph + cs * 0.06), cs, time, reduced);
+    const cs = Math.min(pw * 0.27, ph * 0.3);
+    this.cat.draw(g, Math.max(cs * 0.45, px + cs * 0.12), Math.min(h - 2, py + ph + cs * 0.12), cs, time, reduced);
   }
 
   private drawTonearm(g: CanvasRenderingContext2D, time: number) {
     const { cx, cy, r } = this.geo;
     const [px, py] = this.pivot();
     // Rest angle so the stylus sits on the outer grooves.
-    const tx = cx + r * 0.55;
-    const ty = cy - r * 0.62;
+    const tx = cx + r * 0.5;
+    const ty = cy - r * 0.5;
     const base = Math.atan2(ty - py, tx - px);
     const len = Math.hypot(tx - px, ty - py);
     const wob = this.wobble * (Math.sin(time * 7.3) * 0.006 + Math.sin(time * 3.1) * 0.004);
+    const lift = this.armLift;
     g.save();
     g.translate(px, py);
-    g.rotate(base + wob);
-    // Shadow.
-    g.strokeStyle = 'rgba(0,0,0,0.45)';
+    g.rotate(base + wob - lift * 0.07);
+    // Shadow: falls further away as the arm lifts.
+    const so = 5 + lift * r * 0.12;
+    g.strokeStyle = `rgba(0,0,0,${0.45 - lift * 0.18})`;
     g.lineWidth = r * 0.05;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(4, 6);
-    g.lineTo(len + 4, 6);
+    g.moveTo(4, so);
+    g.lineTo(len + 4 + lift * 4, so);
     g.stroke();
+    g.scale(1 + lift * 0.03, 1 + lift * 0.03);
     // Arm.
     const brass = g.createLinearGradient(0, -r * 0.03, 0, r * 0.03);
     brass.addColorStop(0, '#E2C08A');
@@ -334,16 +352,22 @@ export class Turntable {
     g.lineTo(len, 0);
     g.stroke();
     // Counterweight.
+    g.beginPath();
+    g.roundRect(-r * 0.24, -r * 0.06, r * 0.12, r * 0.12, r * 0.03);
     g.fillStyle = '#5A4128';
-    g.fillRect(-r * 0.22, -r * 0.05, r * 0.1, r * 0.1);
+    g.fill();
     // Headshell.
     g.save();
     g.translate(len, 0);
     g.rotate(0.45);
-    g.fillStyle = '#B8925A';
-    g.fillRect(-r * 0.02, -r * 0.045, r * 0.13, r * 0.09);
+    g.beginPath();
+    g.roundRect(-r * 0.02, -r * 0.05, r * 0.14, r * 0.1, r * 0.025);
+    g.fillStyle = '#C49A5E';
+    g.fill();
+    g.beginPath();
+    g.roundRect(r * 0.03, -r * 0.03, r * 0.06, r * 0.06, r * 0.015);
     g.fillStyle = '#2A1C16';
-    g.fillRect(r * 0.03, -r * 0.03, r * 0.06, r * 0.06);
+    g.fill();
     g.restore();
     // Pivot cap.
     g.beginPath();

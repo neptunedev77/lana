@@ -1,41 +1,25 @@
 /**
- * Speed model (spec §5): everything lives in semitones of offset from the true speed.
- *   currentSemitones = startOffset + fader + nudge,  ratio = 2^(st/12)
+ * Speed model: everything lives in semitones of offset from the true speed.
+ *   currentSemitones = startOffset + relative,  ratio = 2^(st/12)
+ * One smooth fader moves `relative` continuously, with no steps to count:
+ * finding the original speed is down to the ear alone.
  */
-import { FADER_RANGE_ST, TEMPO_MAX_RATIO, TEMPO_MIN_RATIO } from '../../shared/difficulty.ts';
-import { ratioToSemitones, semitonesToRatio } from '../../shared/scoring.ts';
-import type { Mode } from '../../shared/types.ts';
+import { FADER_RANGE_ST } from '../../shared/difficulty.ts';
+import { semitonesToRatio } from '../../shared/scoring.ts';
 
 export class Speed {
   startOffset = 0;
-  mode: Mode = 'vinyl';
-  fader = 0;
-  nudge = 0;
+  /** Fader position in semitones from the round's start, in [-FADER_RANGE_ST, FADER_RANGE_ST]. */
+  relative = 0;
   enabled = false;
-  /** Called after every change (audio params update on every pointer move). */
+  /** Called after every change. */
   onChange: () => void = () => {};
 
-  reset(startOffset: number, mode: Mode) {
+  reset(startOffset: number) {
     this.startOffset = startOffset;
-    this.mode = mode;
-    this.fader = 0;
-    this.nudge = 0;
+    this.relative = 0;
   }
 
-  /** Allowed range for fader + nudge, relative to the start. */
-  private bounds(): [number, number] {
-    let lo = -FADER_RANGE_ST;
-    let hi = FADER_RANGE_ST;
-    if (this.mode === 'tempo') {
-      lo = Math.max(lo, ratioToSemitones(TEMPO_MIN_RATIO) - this.startOffset);
-      hi = Math.min(hi, ratioToSemitones(TEMPO_MAX_RATIO) - this.startOffset);
-    }
-    return [lo, hi];
-  }
-
-  get relative() {
-    return this.fader + this.nudge;
-  }
   get semitones() {
     return this.startOffset + this.relative;
   }
@@ -43,17 +27,11 @@ export class Speed {
     return semitonesToRatio(this.semitones);
   }
 
-  setFader(v: number) {
+  setRelative(v: number) {
     if (!this.enabled) return;
-    const [lo, hi] = this.bounds();
-    this.fader = Math.min(Math.max(v, Math.max(-FADER_RANGE_ST, lo - this.nudge)), Math.min(FADER_RANGE_ST, hi - this.nudge));
-    this.onChange();
-  }
-
-  setNudge(v: number) {
-    if (!this.enabled) return;
-    const [lo, hi] = this.bounds();
-    this.nudge = Math.min(Math.max(v, lo - this.fader), hi - this.fader);
+    const n = Math.max(-FADER_RANGE_ST, Math.min(FADER_RANGE_ST, v));
+    if (n === this.relative) return;
+    this.relative = n;
     this.onChange();
   }
 }

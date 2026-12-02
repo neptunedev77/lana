@@ -115,3 +115,21 @@ export async function ensureCover(song: Song): Promise<CoverImage> {
   coverCache.set(song.id, img);
   return img;
 }
+
+/** Puts a resolved cover into a .cover-slot (the cover colour shows while it loads). */
+export function placeCover(slot: HTMLElement, img: CoverImage | undefined, song: Song) {
+  slot.style.backgroundColor = song.cover.color;
+  slot.replaceChildren();
+  if (!img) return;
+  if (img instanceof HTMLImageElement) {
+    const el = new Image();
+    el.src = img.src; // already decoded and cached: same image as the record label
+    el.alt = '';
+    slot.appendChild(el);
+  } else {
+    const c = document.createElement('canvas');
+    c.width = c.height = 160;
+    c.getContext('2d')!.drawImage(img, 0, 0, 160, 160);
+    slot.appendChild(c);
+  }
+}

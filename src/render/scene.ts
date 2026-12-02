@@ -70,9 +70,11 @@ export class Scene {
       { x: Math.min(colX + cw + cs * 1.4, w - cs * 0.8), y: tableY + 4, s: cs * 0.8, flare: 0 },
     ];
     if (w < 600) {
-      this.candles[0].x = colX + cs * 0.5;
-      this.candles[1].x = colX + cw - cs * 0.5;
-      this.candles[0].y = this.candles[1].y = h * 0.995;
+      // Narrow screens: candles tuck in at the edges beside the record, mostly a warm glow.
+      this.candles[0].x = cs * 0.2;
+      this.candles[1].x = w - cs * 0.2;
+      this.candles[0].y = h * 0.62;
+      this.candles[1].y = h * 0.58;
     }
     this.drops = Array.from({ length: 60 }, () => this.newDrop(true));
     this.motes = Array.from({ length: 25 }, () => ({

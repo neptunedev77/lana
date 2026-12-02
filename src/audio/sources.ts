@@ -9,12 +9,37 @@ export interface AudioSource {
   attribution: { label: string; url?: string };
 }
 
+/**
+ * Session cache of the compressed preview bytes (~0.5 MB each), keyed by URL.
+ * Kept in memory only for this visit: nothing is stored or re-hosted.
+ */
+const bytes = new Map<string, Promise<ArrayBuffer>>();
+const MAX_CACHED = 24;
+
+function fetchBytes(url: string): Promise<ArrayBuffer> {
+  let p = bytes.get(url);
+  if (!p) {
+    p = fetch(url, { mode: 'cors' }).then((res) => {
+      if (!res.ok) throw new Error(`audio HTTP ${res.status}`);
+      return res.arrayBuffer();
+    });
+    p.catch(() => bytes.delete(url));
+    bytes.set(url, p);
+    while (bytes.size > MAX_CACHED) bytes.delete(bytes.keys().next().value!);
+  }
+  return p;
+}
+
+/** Start downloading a song in the background (home screen, before Play). */
+export function prefetch(song: Song) {
+  if (song.previewUrl) void fetchBytes(song.previewUrl).catch(() => {});
+}
+
 async function fetchDecode(url: string, signal: AbortSignal): Promise<AudioBuffer> {
-  const res = await fetch(url, { signal, mode: 'cors' });
-  if (!res.ok) throw new Error(`audio HTTP ${res.status}`);
-  const data = await res.arrayBuffer();
+  const data = await fetchBytes(url);
+  if (signal.aborted) throw new DOMException('aborted', 'AbortError');
   const ctx = engine.ctx ?? new OfflineAudioContext(2, 44100, 44100);
-  return ctx.decodeAudioData(data);
+  return ctx.decodeAudioData(data.slice(0)); // decode detaches its input: keep the cached copy
 }
 
 /** Fresh preview URL for the same pinned track (spec §7.4). Our API first, then iTunes directly. */

@@ -1,23 +1,23 @@
-/** Desktop keys (spec §5): ↑/↓ ±0.25 st (Shift ±1), ←/→ ±0.05 st nudge, Enter locks in. */
+/** Desktop keys: ↑/↓ move the fader (hold Shift for fine moves), Enter locks in. */
 import type { Speed } from './speed.ts';
+
+const STEP = 0.25; // semitones
+const FINE_STEP = 0.05;
 
 export function bindKeyboard(speed: Speed, onLock: () => void) {
   window.addEventListener('keydown', (e) => {
     if (!speed.enabled) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    const step = e.shiftKey ? FINE_STEP : STEP;
     switch (e.key) {
       case 'ArrowUp':
-        speed.setFader(speed.fader + (e.shiftKey ? 1 : 0.25));
+      case 'ArrowRight':
+        speed.setRelative(speed.relative + step);
         break;
       case 'ArrowDown':
-        speed.setFader(speed.fader - (e.shiftKey ? 1 : 0.25));
-        break;
-      case 'ArrowRight':
-        speed.setNudge(speed.nudge + 0.05);
-        break;
       case 'ArrowLeft':
-        speed.setNudge(speed.nudge - 0.05);
+        speed.setRelative(speed.relative - step);
         break;
       case 'Enter':
         if (t?.tagName === 'BUTTON' || t?.tagName === 'A') return; // let the focused control act

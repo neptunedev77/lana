@@ -6,31 +6,35 @@
 import '@fontsource-variable/fraunces/full.css';
 import '@fontsource/literata/500.css';
 import '@fontsource/literata/600.css';
+import '@fontsource/ibm-plex-mono/latin-700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 
-import { accuracy, isPerfect, points, rankTitle, ROUND_SECONDS, ROUNDS, speedDetail } from '../shared/scoring.ts';
-import type { RoundResult, Song } from '../shared/types.ts';
+import { accuracy, points, rankTitle, ROUND_SECONDS, ROUNDS, roundGrade, roundVerdict } from '../shared/scoring.ts';
+import type { GameSpec, RoundResult } from '../shared/types.ts';
 import { newGame } from './api/client.ts';
+import { account, ApiError, pending, pendingFrom, type PendingScore, submitScore } from './api/account.ts';
+import { invalidateBoards, nav, openAuth, openBoard, renderWho } from './screens/account.ts';
+import { handleFromPath, renderProfile } from './screens/profile.ts';
 import { engine } from './audio/engine.ts';
-import { sourceFor } from './audio/sources.ts';
+import { prefetch, sourceFor } from './audio/sources.ts';
 import { bindFader, renderFader } from './input/fader.ts';
+import { FADER_RANGE_ST } from '../shared/difficulty.ts';
 import { bindKeyboard } from './input/keyboard.ts';
 import { Speed } from './input/speed.ts';
-import { bindSpin } from './input/spin.ts';
-import { type CoverImage, ensureCover } from './render/covers.ts';
+import { type CoverImage, ensureCover, placeCover } from './render/covers.ts';
 import { recapBlob, renderRecap } from './render/recap.ts';
 import { Scene } from './render/scene.ts';
 import { Turntable } from './render/turntable.ts';
 import { HOME_SONG, local, SONG_BY_ID, store } from './state.ts';
 
-type Phase = 'home' | 'loading' | 'intro' | 'playing' | 'revealing' | 'result' | 'final';
+type Phase = 'home' | 'loading' | 'intro' | 'playing' | 'revealing' | 'result' | 'final' | 'profile';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ───────────────────────── elements
-const screens = { home: $('home'), game: $('game'), final: $('final') };
+const screens = { home: $('home'), game: $('game'), final: $('final'), profile: $('profile') };
 const ui = {
   play: $<HTMLButtonElement>('play'),
   homeBest: $('home-best'),
@@ -42,26 +46,37 @@ const ui = {
   handle: $('fader-handle'),
   lock: $<HTMLButtonElement>('lock'),
   introRound: $('intro-round'),
-  introBadge: $('intro-badge'),
-  introMode: $('intro-mode'),
-  introTitle: $('intro-title'),
+  chip: $('chip'),
+  nowCover: $('now-cover'),
+  nowTitle: $('now-title'),
+  nowAlbum: $('now-album'),
+  bars: [...$('bars').children] as HTMLElement[],
   intro: $('intro'),
-  ringFill: $('ring-fill'),
-  ringPct: $('ring-pct'),
-  perfect: $('perfect'),
+  resultCover: $('result-cover'),
+  resultRound: $('result-round'),
+  resultTitle: $('result-title'),
+  resultPct: $('result-pct'),
+  grade: $('grade'),
+  stamp: $('stamp'),
   detail: $('detail'),
   points: $('points'),
-  resultCover: $('result-cover'),
-  resultTitle: $('result-title'),
-  resultAlbum: $('result-album'),
   resultApple: $<HTMLAnchorElement>('result-apple'),
   next: $<HTMLButtonElement>('next'),
-  cont: $('continue'),
-  contBtn: $<HTMLButtonElement>('continue-btn'),
+  pauseBtn: $<HTMLButtonElement>('pause-btn'),
+  pause: $('pause'),
+  pauseRound: $('pause-round'),
+  pauseSub: $('pause-sub'),
+  pauseTime: $('pause-time'),
+  pauseTotal: $('pause-total'),
+  resume: $<HTMLButtonElement>('resume'),
+  restart: $<HTMLButtonElement>('restart'),
+  quit: $<HTMLButtonElement>('quit'),
   finalTotal: $('final-total'),
   finalRank: $('final-rank'),
   finalList: $('final-list'),
   finalStatus: $('final-status'),
+  finalSignin: $<HTMLButtonElement>('final-signin'),
+  finalRetry: $<HTMLButtonElement>('final-retry'),
   recapPreview: $<HTMLCanvasElement>('recap-preview'),
   save: $<HTMLButtonElement>('save'),
   share: $<HTMLButtonElement>('share'),
@@ -69,6 +84,11 @@ const ui = {
   again: $<HTMLButtonElement>('again'),
   homeBtn: $<HTMLButtonElement>('home-btn'),
   how: $('how'),
+  recapOpenArea: $('recap-open-area'),
+  recapModal: $('recap-modal'),
+  recapImg: $<HTMLImageElement>('recap-img'),
+  recapClose: $<HTMLButtonElement>('recap-close'),
+  modalSave: $<HTMLButtonElement>('modal-save'),
 };
 
 // ───────────────────────── render objects
@@ -83,9 +103,13 @@ let phase: Phase = 'home';
 let roundIdx = 0;
 let roundStartedAt = 0; // performance.now() when the timer started
 let pausedAt = 0; // > 0 while paused
-let lockedAt = 0;
-let revealFrom = 1;
-let revealStart = 0;
+/** Reveal sub-steps after lock-in: hold the guess → brake → silence → original speed. */
+type RevealStep = 'hold' | 'brake' | 'gap' | 'original';
+let reveal: { step: RevealStep; at: number; from: number } = { step: 'hold', at: 0, from: 1 };
+let roundBuffer: AudioBuffer | null = null;
+let roundAudioOffset = 0;
+/** ms: guess lingers → brake → the result card is up while the record sits still → original plays. */
+const REVEAL = { hold: 250, brake: 420, silence: 1100 };
 let total = 0;
 let buffers: (Promise<AudioBuffer> | null)[] = [];
 let covers: CoverImage[] = [];
@@ -96,23 +120,25 @@ let gameSeq = 0; // invalidates async work of an abandoned game
 const tweens = new Set<(now: number) => boolean>();
 
 const ALLOWED: Record<Phase, Phase[]> = {
-  home: ['loading'],
+  home: ['loading', 'profile'],
   loading: ['intro', 'home'],
-  intro: ['playing'],
-  playing: ['revealing'],
-  revealing: ['result'],
-  result: ['intro', 'final'],
-  final: ['loading', 'home'],
+  intro: ['playing', 'home'],
+  playing: ['revealing', 'home'],
+  revealing: ['result', 'home'],
+  result: ['intro', 'final', 'home'],
+  final: ['loading', 'home', 'profile'],
+  profile: ['home', 'final', 'loading', 'profile'],
 };
 
 function go(next: Phase): boolean {
   if (!ALLOWED[phase].includes(next)) return false;
   phase = next;
-  const screen = next === 'home' || next === 'loading' ? 'home' : next === 'final' ? 'final' : 'game';
+  const screen = next === 'home' || next === 'loading' ? 'home' : next === 'final' || next === 'profile' ? next : 'game';
   for (const [k, el] of Object.entries(screens)) el.classList.toggle('active', k === screen);
   screens.game.dataset.phase = next;
+  if (next !== 'final') ui.recapModal.hidden = true;
   const slot = document.querySelector(screen === 'home' ? '.slot-home' : '.slot-game');
-  if (slot && tableCanvas.parentElement !== slot && screen !== 'final') slot.appendChild(tableCanvas);
+  if (slot && tableCanvas.parentElement !== slot && screen !== 'final' && screen !== 'profile') slot.appendChild(tableCanvas);
   return true;
 }
 
@@ -120,18 +146,35 @@ function go(next: Phase): boolean {
 speed.onChange = () => {
   engine.setRatio(speed.ratio);
 };
-bindFader(ui.fader, ui.handle, speed);
-bindSpin(tableCanvas, table, speed);
+bindFader(ui.fader, {
+  range: FADER_RANGE_ST,
+  get: () => speed.relative,
+  set: (v) => speed.setRelative(v),
+  enabled: () => speed.enabled,
+});
 bindKeyboard(speed, () => lockIn());
 
 // ───────────────────────── home
 function renderHome() {
   const best = local.best;
-  ui.homeBest.innerHTML = best > 0 ? `personal best <strong>${best}</strong>` : 'listen closely';
+  ui.homeBest.innerHTML = best > 0 ? `your best <strong>${best}</strong> / 5000` : 'five songs · one record · listen closely';
   table.cat.setMood('idle');
+  renderWho();
 }
 
-ui.play.addEventListener('click', () => startGame());
+$('board-open').addEventListener('click', () => openBoard());
+$('final-board').addEventListener('click', () => openBoard());
+// A game picked for one player can't be saved by another, so a new sign-in picks a fresh one.
+account.onChange(() => {
+  if (phase === 'home' || phase === 'final') prepareNextGame();
+});
+
+// Everyone plays as someone: the first Play asks "Who's listening?" (a guest name or an @).
+ui.play.addEventListener('click', () => {
+  engine.unlock(); // inside the tap, even if a sign-in comes first (iOS)
+  if (account.who) startGame();
+  else openAuth({ then: () => startGame() });
+});
 $('how-open').addEventListener('click', () => (ui.how.hidden = false));
 $('how-close').addEventListener('click', () => (ui.how.hidden = true));
 ui.how.addEventListener('click', (e) => {
@@ -140,17 +183,31 @@ ui.how.addEventListener('click', (e) => {
 tableCanvas.addEventListener('click', (e) => {
   if (phase !== 'home') return;
   const r = tableCanvas.getBoundingClientRect();
-  const { w, h } = table.geo;
-  // Tap the cat → slow blink.
-  if (e.clientX - r.left < w * 0.3 && e.clientY - r.top > h * 0.7) table.cat.poke();
+  const { px, py, pw, ph } = table.geo;
+  // Tap the cat (bottom-left corner of the base) → slow blink.
+  if (e.clientX - r.left < px + pw * 0.35 && e.clientY - r.top > py + ph * 0.7) table.cat.poke();
 });
 $<HTMLCanvasElement>('scene').addEventListener('click', (e) => {
   if (phase === 'home') scene.flareAt(e.clientX, e.clientY);
 });
 
 // ───────────────────────── game start + preloading
+/**
+ * The next game is picked ahead of time (on the home screen and on the final screen),
+ * and its first songs and covers start downloading, so Play starts almost instantly.
+ */
+let nextGame: Promise<GameSpec> | null = null;
+function prepareNextGame() {
+  nextGame = newGame(local.recentSongs).then((spec) => {
+    spec.rounds.slice(0, 2).forEach((r) => prefetch(SONG_BY_ID.get(r.songId)!));
+    spec.rounds.forEach((r) => void ensureCover(SONG_BY_ID.get(r.songId)!));
+    return spec;
+  });
+  nextGame.catch(() => (nextGame = null));
+}
+
 async function startGame() {
-  if (phase !== 'home' && phase !== 'final') return;
+  if (phase !== 'home' && phase !== 'final' && phase !== 'profile') return;
   engine.unlock(); // inside the tap (spec §7.1)
   if (!go('loading')) return;
   const seq = ++gameSeq;
@@ -159,7 +216,8 @@ async function startGame() {
   table.loading = true;
   total = 0;
   swaps = [];
-  const spec = await newGame(local.recentSongs);
+  const spec = await (nextGame ?? newGame(local.recentSongs));
+  nextGame = null;
   if (seq !== gameSeq) return;
   const songs = spec.rounds.map((r) => SONG_BY_ID.get(r.songId)!);
   store.game = { spec, songs, results: [], round: 0 };
@@ -168,6 +226,7 @@ async function startGame() {
   const coverPromises = songs.map((s) => ensureCover(s));
   preload(0);
   preload(1);
+  spec.rounds.slice(2).forEach((r) => prefetch(SONG_BY_ID.get(r.songId)!));
   try {
     await buffers[0];
     covers[0] = await coverPromises[0];
@@ -217,14 +276,16 @@ function preload(i: number) {
 async function startRound(i: number) {
   const game = store.game!;
   if (!go('intro')) return;
+  const seq = gameSeq;
   roundIdx = i;
   game.round = i;
   const r = game.spec.rounds[i];
   const song = game.songs[i];
   covers[i] = await ensureCover(song);
+  if (seq !== gameSeq) return;
   table.setLabel(covers[i]); // pre-rendered before the round is visible (spec §8.5)
   speed.enabled = false;
-  speed.reset(r.startOffset, r.mode);
+  speed.reset(r.startOffset);
   table.visualRatio = speed.ratio * r.hiddenFactor;
   table.wobble = 0;
   table.cat.setMood('listening');
@@ -236,11 +297,13 @@ async function startRound(i: number) {
   ui.timer.classList.remove('low');
   ui.total.textContent = String(total);
   ui.lock.disabled = true;
-  ui.introRound.textContent = `Round ${i + 1} / ${ROUNDS}`;
-  ui.introBadge.textContent = r.mode === 'vinyl' ? 'VINYL' : 'TEMPO';
-  ui.introBadge.classList.toggle('tempo', r.mode === 'tempo');
-  ui.introMode.textContent = r.mode === 'vinyl' ? 'pitch follows speed' : 'pitch stays, only tempo changes';
-  ui.introTitle.textContent = song.title;
+  ui.introRound.textContent = `Round ${i + 1} of ${ROUNDS}`;
+  ui.lock.textContent = 'Lock it in';
+  ui.chip.classList.remove('on');
+  table.armLiftTarget = 0;
+  ui.nowTitle.textContent = song.title;
+  ui.nowAlbum.textContent = song.album;
+  placeCover(ui.nowCover, covers[i], song);
   ui.fader.setAttribute('aria-disabled', 'true');
 
   const skip = new Promise<void>((res) => {
@@ -256,14 +319,15 @@ async function startRound(i: number) {
   });
   preload(i);
   const [buffer] = await Promise.all([buffers[i]!, skip]);
-  if (phase !== 'intro' || roundIdx !== i) return;
+  if (phase !== 'intro' || roundIdx !== i || seq !== gameSeq) return;
   go('playing');
-  await engine.start(buffer, r.mode, speed.ratio);
-  speed.enabled = true;
+  roundBuffer = buffer;
+  roundAudioOffset = engine.start(buffer, speed.ratio);
+  speed.enabled = !paused;
   ui.lock.disabled = false;
   ui.fader.removeAttribute('aria-disabled');
   roundStartedAt = performance.now();
-  pausedAt = 0;
+  pausedAt = paused ? roundStartedAt : 0; // the menu was opened during the intro
   watchdog.last = engine.ctx?.currentTime ?? 0;
   watchdog.stuckFor = 0;
   preload(i + 2);
@@ -284,7 +348,6 @@ function lockIn() {
   const pct = accuracy(finalRatio);
   const result: RoundResult = {
     songId: r.songId,
-    mode: r.mode,
     startOffset: r.startOffset,
     finalRatio,
     durationMs: Math.round(Math.min(elapsedMs(), ROUND_SECONDS * 1000)),
@@ -294,38 +357,60 @@ function lockIn() {
   game.results[roundIdx] = result;
   total += result.points;
   go('revealing');
+  ui.lock.textContent = 'Locked in';
   engine.setRatio(finalRatio);
-  lockedAt = performance.now();
-  revealFrom = finalRatio;
-  revealStart = 0;
-  // Hold the guess for 300ms, then glide to the true speed over 1.5s.
+  table.cat.setMood('idle');
+  const seq = gameSeq;
+  const alive = () => phase === 'revealing' && seq === gameSeq;
+  const step = (s: RevealStep) => (reveal = { step: s, at: performance.now(), from: finalRatio });
+  step('hold');
+  // 1. Your guess keeps playing for a moment, so the change never feels sudden.
   setTimeout(() => {
-    if (phase !== 'revealing') return;
-    engine.glideToTrue(finalRatio, 1.5);
-    revealStart = performance.now();
-    setTimeout(() => showResult(result), 1500);
-  }, 300);
+    if (!alive()) return;
+    // 2. Vinyl brake: the record slows to a stop and the arm lifts.
+    step('brake');
+    engine.brake(finalRatio, REVEAL.brake / 1000);
+    table.armLiftTarget = 1;
+    setTimeout(() => {
+      if (!alive()) return;
+      // 3. The result card comes up right away; the record stays still for a breath.
+      step('gap');
+      showResult(result);
+      const round = roundIdx;
+      setTimeout(() => {
+        if (phase !== 'result' || seq !== gameSeq || roundIdx !== round || !roundBuffer) return;
+        // 4. Needle drops: the same passage at the original speed.
+        step('original');
+        table.armLiftTarget = 0;
+        ui.chip.classList.add('on');
+        engine.start(roundBuffer, 1, roundAudioOffset, 0.35);
+      }, REVEAL.silence);
+    }, REVEAL.brake);
+  }, REVEAL.hold);
 }
 
 function showResult(res: RoundResult) {
   if (!go('result')) return;
   const game = store.game!;
   const song = game.songs[roundIdx];
-  const perfect = isPerfect(res.finalRatio);
-  ui.perfect.classList.toggle('on', perfect);
-  ui.detail.textContent = perfect ? 'Right on the groove' : `You were ${speedDetail(res.finalRatio)}`;
+  const grade = roundGrade(res.finalRatio);
+  ui.grade.textContent = grade;
+  ui.grade.dataset.grade = grade[0];
+  ui.detail.textContent = roundVerdict(res.finalRatio);
   ui.resultTitle.textContent = song.title;
-  ui.resultAlbum.textContent = `${song.album} · ${song.year}`;
-  ui.resultApple.href = song.trackViewUrl;
+  ui.resultRound.textContent = `ROUND ${roundIdx + 1}/${ROUNDS}`;
   placeCover(ui.resultCover, covers[roundIdx], song);
+  ui.resultApple.href = song.trackViewUrl;
+  // Restart the stamp animation for every round.
+  ui.stamp.classList.remove('in');
+  void ui.stamp.offsetWidth;
+  ui.stamp.classList.add('in');
   ui.next.textContent = roundIdx < ROUNDS - 1 ? 'Next round' : 'See results';
   ui.total.textContent = String(total);
   ui.dots[roundIdx].classList.add('done');
   table.cat.setMood(res.pct >= 90 ? 'happy' : res.pct >= 60 ? 'meh' : 'sad');
-  const C = 276.46;
   countUp(800, (t) => {
-    ui.ringPct.textContent = `${(res.pct * t).toFixed(1)}%`;
-    ui.ringFill.style.strokeDashoffset = String(C * (1 - (res.pct / 100) * t));
+    ui.resultPct.textContent = (res.pct * t).toFixed(1);
     ui.points.textContent = String(Math.round(res.points * t));
   });
   ui.next.focus({ preventScroll: true });
@@ -345,9 +430,18 @@ async function showFinal() {
   if (!go('final')) return;
   table.cat.setMood('idle');
   const isBest = local.recordGame(game.results, total);
+  localBest = isBest;
+  prepareNextGame(); // for "Play again"
   ui.finalRank.textContent = rankTitle(total);
   countUp(1200, (t) => (ui.finalTotal.textContent = String(Math.round(total * t))));
-  ui.finalStatus.textContent = isBest ? 'A new personal best · Guest game – not on the leaderboard' : 'Guest game – not on the leaderboard';
+  const token = game.spec.gameToken;
+  submission = token ? pendingFrom(token, game.results) : null;
+  ui.finalSignin.hidden = ui.finalRetry.hidden = true;
+  if (!token) setStatus('Played offline – not on the leaderboard');
+  else if (!account.player) {
+    setStatus('Guest game – not on the leaderboard');
+    ui.finalSignin.hidden = false;
+  } else void sendScore();
   // Per-round list (built once per game; the list is the only dynamic DOM here).
   ui.finalList.replaceChildren(
     ...game.results.map((r, i) => {
@@ -373,17 +467,94 @@ async function showFinal() {
       return li;
     }),
   );
+  recapCanvas = null;
+  await drawRecap();
+}
+
+async function drawRecap() {
+  const game = store.game!;
+  const seq = ++recapSeq;
   const prev = ui.recapPreview.getContext('2d')!;
-  prev.fillStyle = '#2E2126';
-  prev.fillRect(0, 0, ui.recapPreview.width, ui.recapPreview.height);
-  recapCanvas = await renderRecap({ name: 'Your recap', total, results: game.results, songs: game.songs, covers });
+  if (!recapCanvas) {
+    // A new game: the last game's image must not be opened or saved while this one renders.
+    recapFile = null;
+    ui.recapModal.hidden = true;
+    prev.fillStyle = '#2E2126';
+    prev.fillRect(0, 0, ui.recapPreview.width, ui.recapPreview.height);
+  }
+  const canvas = await renderRecap({ player: account.who ?? { kind: 'guest', name: 'Listener' }, total, results: game.results, songs: game.songs, covers });
+  if (seq !== recapSeq) return;
+  recapCanvas = canvas;
+  prev.clearRect(0, 0, ui.recapPreview.width, ui.recapPreview.height);
   prev.drawImage(recapCanvas, 0, 0, ui.recapPreview.width, ui.recapPreview.height);
   const blob = await recapBlob(recapCanvas);
+  if (seq !== recapSeq) return;
   recapFile = new File([blob], 'lana-recap.png', { type: 'image/png' });
+  if (ui.recapImg.src.startsWith('blob:')) URL.revokeObjectURL(ui.recapImg.src);
+  ui.recapImg.src = URL.createObjectURL(blob);
   ui.share.hidden = !(navigator.canShare && navigator.canShare({ files: [recapFile] }));
 }
 
-ui.save.addEventListener('click', async () => {
+// ───────────────────────── saving the score
+let submission: PendingScore | null = null;
+let localBest = false;
+let recapSeq = 0;
+
+function setStatus(text: string) {
+  ui.finalStatus.textContent = localBest && !/best/i.test(text) ? `A new personal best · ${text}` : text;
+}
+const ordinal = (n: number | null) => (n === null ? '–' : `#${n}`);
+
+async function sendScore() {
+  const sub = submission;
+  if (!sub) return;
+  ui.finalSignin.hidden = ui.finalRetry.hidden = true;
+  setStatus('Saving your score…');
+  try {
+    const r = await submitScore(sub);
+    if (submission !== sub) return;
+    submission = null;
+    invalidateBoards();
+    setStatus(`${r.isBest ? 'Your best yet · ' : ''}${ordinal(r.rankAll)} all-time · ${ordinal(r.rankWeek)} this week`);
+  } catch (e) {
+    if (submission !== sub) return;
+    const err = e instanceof ApiError ? e : new ApiError('server', 'Couldn’t save your score');
+    if (err.status === 401) {
+      setStatus('Sign in again to save this score');
+      ui.finalSignin.hidden = false;
+    } else if (err.code === 'offline' || err.code === 'server') {
+      setStatus('Couldn’t reach the leaderboard. We’ll keep trying');
+      ui.finalRetry.hidden = false;
+    } else {
+      submission = null;
+      setStatus(err.message);
+    }
+  }
+}
+ui.finalRetry.addEventListener('click', () => void sendScore());
+ui.finalSignin.addEventListener('click', () =>
+  openAuth({
+    start: 'handle',
+    then: () => {
+      void drawRecap();
+      void sendScore();
+    },
+  }),
+);
+
+/** A score that couldn't be sent last time (no connection) goes out on the next visit. */
+async function flushPending() {
+  const p = pending.get();
+  if (!p || !account.player) return;
+  try {
+    await submitScore(p);
+    invalidateBoards();
+  } catch {
+    /* kept for later, or dropped if the server refused it */
+  }
+}
+
+async function saveRecap() {
   if (!recapFile) return;
   const isMobile = matchMedia('(pointer: coarse)').matches;
   if (isMobile && navigator.canShare?.({ files: [recapFile] })) {
@@ -403,6 +574,23 @@ ui.save.addEventListener('click', async () => {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   if (/iP(hone|ad|od)/.test(navigator.userAgent)) ui.saveHint.hidden = false;
+}
+ui.save.addEventListener('click', () => void saveRecap());
+ui.modalSave.addEventListener('click', () => void saveRecap());
+
+// Recap preview → full-size modal over a dimmed background.
+function openRecap(open: boolean) {
+  if (open && !recapFile) return;
+  ui.recapModal.hidden = !open;
+  if (open) ui.recapClose.focus({ preventScroll: true });
+}
+ui.recapOpenArea.addEventListener('click', () => openRecap(true));
+ui.recapClose.addEventListener('click', () => openRecap(false));
+ui.recapModal.addEventListener('click', (e) => {
+  if (e.target === ui.recapModal || (e.target as HTMLElement).classList.contains('recap-modal-inner')) openRecap(false);
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !ui.recapModal.hidden) openRecap(false);
 });
 ui.share.addEventListener('click', async () => {
   if (!recapFile) return;
@@ -413,30 +601,62 @@ ui.share.addEventListener('click', async () => {
   }
 });
 ui.again.addEventListener('click', () => startGame());
-ui.homeBtn.addEventListener('click', () => {
+function goHome() {
   if (go('home')) {
     table.setLabel(homeCover);
     table.visualRatio = 1;
     renderHome();
   }
-});
-
-function placeCover(slot: HTMLElement, img: CoverImage | undefined, song: Song) {
-  slot.style.backgroundColor = song.cover.color;
-  slot.replaceChildren();
-  if (!img) return;
-  if (img instanceof HTMLImageElement) {
-    const el = new Image();
-    el.src = img.src; // already decoded and cached: same image as the record label
-    el.alt = '';
-    slot.appendChild(el);
-  } else {
-    const c = document.createElement('canvas');
-    c.width = c.height = 160;
-    c.getContext('2d')!.drawImage(img, 0, 0, 160, 160);
-    slot.appendChild(c);
-  }
 }
+ui.homeBtn.addEventListener('click', goHome);
+
+// ───────────────────────── profiles (/@handle)
+/** Where Back leaves a profile to: the screen it was opened from. */
+let profileReturn: 'home' | 'final' = 'home';
+const TITLE = document.title;
+
+function openProfile(handle: string, push = true) {
+  if (phase !== 'home' && phase !== 'final' && phase !== 'profile') return;
+  if (phase !== 'profile') profileReturn = phase === 'final' ? 'final' : 'home';
+  if (push && handleFromPath() !== handle) history.pushState({ lanaProfile: true }, '', `/@${handle}`);
+  go('profile');
+  screens.profile.scrollTop = 0;
+  void renderProfile(handle);
+}
+
+function leaveProfile() {
+  document.title = TITLE;
+  if (profileReturn === 'final' && go('final')) return;
+  goHome();
+}
+
+nav.openProfile = (h) => openProfile(h);
+$('prof-back').addEventListener('click', () => {
+  // Opened inside the app: step back through history. Landed straight on /@x: go to home.
+  if (history.state?.lanaProfile) history.back();
+  else {
+    history.replaceState(null, '', '/');
+    leaveProfile();
+  }
+});
+$('prof-home').addEventListener('click', (e) => {
+  e.preventDefault();
+  history.pushState(null, '', '/');
+  profileReturn = 'home';
+  leaveProfile();
+});
+$('prof-play').addEventListener('click', () => {
+  engine.unlock();
+  history.pushState(null, '', '/');
+  document.title = TITLE;
+  if (account.who) startGame();
+  else openAuth({ then: () => startGame() });
+});
+window.addEventListener('popstate', () => {
+  const h = handleFromPath();
+  if (h) openProfile(h, false);
+  else if (phase === 'profile') leaveProfile();
+});
 
 function countUp(ms: number, apply: (t: number) => void) {
   const start = performance.now();
@@ -455,32 +675,103 @@ function countUp(ms: number, apply: (t: number) => void) {
 const watchdog = { last: 0, stuckFor: 0 };
 const AUDIO_PHASES: Phase[] = ['intro', 'playing', 'revealing', 'result'];
 
-function pauseForInterruption() {
+// ───────────────────────── pause menu (button, Esc, or the tab going to the background)
+let paused = false;
+
+function openPause(reason: 'user' | 'away' = 'user') {
   if (!AUDIO_PHASES.includes(phase)) return;
-  if (phase === 'playing' && !pausedAt) pausedAt = performance.now();
-  engine.duck(true);
-  setTimeout(() => void engine.suspend(), 160);
-  ui.cont.hidden = false;
+  if (!paused) {
+    paused = true;
+    if (phase === 'playing' && !pausedAt) pausedAt = performance.now();
+    speed.enabled = false;
+    engine.duck(true);
+    setTimeout(() => paused && void engine.suspend(), 160);
+  }
+  const left = phase === 'playing' || phase === 'intro' ? Math.ceil(Math.max(0, ROUND_SECONDS - elapsedMs() / 1000)) : null;
+  ui.pauseRound.textContent = `Round ${roundIdx + 1} of ${ROUNDS}`;
+  ui.pauseSub.textContent = reason === 'away' ? 'We paused while you were away.' : 'The clock is stopped. Take your time.';
+  ui.pauseTime.textContent = left === null ? '–' : String(phase === 'intro' ? ROUND_SECONDS : left);
+  ui.pauseTotal.textContent = String(total);
+  ui.pause.hidden = false;
+  ui.resume.focus({ preventScroll: true });
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pauseForInterruption();
-  else if (engine.ctx && engine.ctx.state !== 'running' && ui.cont.hidden && AUDIO_PHASES.includes(phase)) ui.cont.hidden = false;
-});
-ui.contBtn.addEventListener('click', async () => {
+async function resumeGame() {
+  if (!paused) return;
+  paused = false;
+  ui.pause.hidden = true;
   await engine.resume();
   engine.duck(false);
   if (pausedAt) {
     roundStartedAt += performance.now() - pausedAt;
     pausedAt = 0;
   }
+  if (phase === 'playing') speed.enabled = true;
   watchdog.stuckFor = 0;
-  ui.cont.hidden = true;
+}
+
+/** Leaves the current game for the home screen. Async work of the old game is ignored (gameSeq). */
+function quitGame() {
+  paused = false;
+  ui.pause.hidden = true;
+  gameSeq++;
+  speed.enabled = false;
+  pausedAt = 0;
+  engine.stop(0.15);
+  void engine.resume();
+  ui.chip.classList.remove('on');
+  table.armLiftTarget = 0;
+  table.loading = false;
+  if (go('home')) {
+    table.setLabel(homeCover);
+    table.visualRatio = 1;
+    renderHome();
+  }
+  if (!nextGame) prepareNextGame();
+}
+
+function pauseForInterruption() {
+  openPause('away');
+}
+
+ui.pauseBtn.addEventListener('click', () => openPause('user'));
+ui.resume.addEventListener('click', () => void resumeGame());
+ui.quit.addEventListener('click', () => quitGame());
+ui.restart.addEventListener('click', () => {
+  quitGame();
+  void startGame();
+});
+ui.pause.addEventListener('click', (e) => {
+  if (e.target === ui.pause) void resumeGame();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || screens.game.classList.contains('active') === false) return;
+  if (paused) void resumeGame();
+  else openPause('user');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseForInterruption();
 });
 // Re-resume on any later gesture if the context isn't running.
 window.addEventListener('pointerdown', () => {
-  if (engine.ctx && engine.ctx.state === 'suspended' && ui.cont.hidden) void engine.resume();
+  if (engine.ctx && engine.ctx.state === 'suspended' && !paused) void engine.resume();
 });
+
+// ───────────────────────── now-playing bars (loudness only, never speed)
+let level = 0;
+const barState = ui.bars.map(() => 0.15);
+function renderBars(dt: number, t: number, reduced: boolean) {
+  if (phase === 'home' || phase === 'final' || phase === 'loading') return;
+  const target = engine.level();
+  level += (target - level) * (1 - Math.exp(-dt * 14));
+  ui.bars.forEach((b, k) => {
+    // Fixed-rate shimmer per bar, scaled by loudness: lively, but carries no tempo information.
+    const wobble = reduced ? 0.7 : 0.55 + 0.45 * Math.abs(Math.sin(t * (2.3 + k * 0.7) + k * 1.7));
+    const v = Math.max(0.12, Math.min(1, level * wobble * (0.8 + (k % 3) * 0.12)));
+    barState[k] += (v - barState[k]) * (1 - Math.exp(-dt * 20));
+    b.style.transform = `scaleY(${barState[k].toFixed(3)})`;
+  });
+}
 
 // ───────────────────────── the one rAF loop
 let lastFrame = performance.now();
@@ -511,18 +802,22 @@ function frame(now: number) {
       } else watchdog.stuckFor = 0;
       watchdog.last = ct;
     }
-  } else if (phase === 'revealing' && game) {
-    const r = game.spec.rounds[roundIdx];
-    const t = revealStart ? Math.min(1, (now - revealStart) / 1500) : 0;
-    const ratio = revealFrom * (1 / revealFrom) ** t; // log-linear, matches the audio ramp
-    table.visualRatio = ratio * r.hiddenFactor;
-    table.wobble *= 0.97;
-    void lockedAt;
-  } else if (phase === 'result' && game) {
-    table.visualRatio = game.spec.rounds[roundIdx].hiddenFactor;
+  } else if ((phase === 'revealing' || phase === 'result') && game) {
+    const hf = game.spec.rounds[roundIdx].hiddenFactor;
+    const t = (now - reveal.at) / 1000;
+    let target: number;
+    if (reveal.step === 'original') target = hf;
+    else if (reveal.step === 'hold') target = reveal.from * hf;
+    else if (reveal.step === 'brake') target = reveal.from * hf * Math.max(0, 1 - t / (REVEAL.brake / 1000)) ** 1.6;
+    else target = 0;
+    // Spin-up/down eases like a real platter.
+    const k = reveal.step === 'original' ? 0.25 : 0.08;
+    table.visualRatio += (target - table.visualRatio) * (1 - Math.exp(-dt / k));
+    table.wobble *= 0.95;
   }
 
-  renderFader(ui.fader, ui.handle, speed);
+  renderFader(ui.fader, ui.handle, speed.relative, FADER_RANGE_ST);
+  renderBars(dt, now / 1000, reduced);
   for (const tw of tweens) if (!tw(now)) tweens.delete(tw);
   scene.frame(dt, now / 1000, reduced);
   table.frame(dt, now / 1000, reduced);
@@ -538,6 +833,8 @@ async function boot() {
   document.querySelector('.slot-home')!.appendChild(tableCanvas);
   table.visualRatio = 1;
   renderHome();
+  const landing = handleFromPath(); // opened straight on lana.bleedcode.space/@handle
+  if (landing) openProfile(landing, false);
   const fontsReady = Promise.all([
     document.fonts.load("700 40px 'Fraunces Variable'"),
     document.fonts.load('600 16px Literata'),
@@ -555,6 +852,12 @@ async function boot() {
   });
   await Promise.race([Promise.all([fontsReady, coverReady]), new Promise((r) => setTimeout(r, 2000))]);
   requestAnimationFrame(() => document.documentElement.classList.add('ready'));
+  prepareNextGame();
+  // Confirm the cached player with the server, then send anything left from last time.
+  void account.refresh().then(() => {
+    if (phase === 'home') renderWho();
+    void flushPending();
+  });
 }
 
 void boot();

@@ -1,8 +1,9 @@
 /**
  * 9:16 recap image (spec §10), 1080×1920, drawn with the same decoded covers used in the game.
- * Looks like a page from a dark, warm journal: plum-brown, grain, candle glow, brass dividers.
+ * A page from a warm, dark journal: grain, candle glow, a thin brass frame. The game's letter
+ * grade sits on the label of a record; below it the score, the rank and the five songs.
  */
-import { rankTitle, speedDetail } from '../../shared/scoring.ts';
+import { gameGrade, isPerfect, rankTitle, roundGrade } from '../../shared/scoring.ts';
 import type { RoundResult, Song } from '../../shared/types.ts';
 import { Cat } from './cat.ts';
 import type { CoverImage } from './covers.ts';
@@ -11,9 +12,16 @@ export const RECAP_W = 1080;
 export const RECAP_H = 1920;
 const DISPLAY = "'Fraunces Variable', Fraunces, Georgia, serif";
 const BODY = 'Literata, Georgia, serif';
+const MONO = "'IBM Plex Mono', ui-monospace, monospace";
+const CREAM = '#EADBC8';
+const MUTED = '#A8968C';
+const CANDLE = '#E8B062';
+
+/** Who played: a guest with the name they typed, or an account (shown as its profile link). */
+export type RecapPlayer = { kind: 'guest'; name: string } | { kind: 'account'; handle: string };
 
 export interface RecapInput {
-  name: string;
+  player: RecapPlayer;
   total: number;
   results: RoundResult[];
   songs: Song[];
@@ -22,181 +30,358 @@ export interface RecapInput {
 }
 
 export async function renderRecap(input: RecapInput): Promise<HTMLCanvasElement> {
+  await Promise.all([
+    document.fonts.load("700 30px 'IBM Plex Mono'"),
+    document.fonts.load("700 60px 'Fraunces Variable'"),
+    document.fonts.load("italic 600 60px 'Fraunces Variable'"),
+  ]).catch(() => {});
   await document.fonts.ready;
   const c = document.createElement('canvas');
   c.width = RECAP_W;
   c.height = RECAP_H;
   const g = c.getContext('2d')!;
   const W = RECAP_W;
+  const H = RECAP_H;
+  const { results, total } = input;
 
-  // Background + grain.
-  const bg = g.createLinearGradient(0, 0, 0, RECAP_H);
-  bg.addColorStop(0, '#21161B');
-  bg.addColorStop(1, '#150E11');
+  // Paper: plum-brown, grain, two candle glows, soft vignette.
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#22171C');
+  bg.addColorStop(1, '#160F12');
   g.fillStyle = bg;
-  g.fillRect(0, 0, W, RECAP_H);
-  grain(g, W, RECAP_H);
+  g.fillRect(0, 0, W, H);
+  glowAt(g, W / 2, 600, 620, 0.2);
+  glowAt(g, W - 150, 1800, 420, 0.16);
+  const vig = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.45)');
+  g.fillStyle = vig;
+  g.fillRect(0, 0, W, H);
+  grain(g, W, H);
 
-  // Candle glow behind the score.
-  const glow = g.createRadialGradient(W / 2, 470, 0, W / 2, 470, 560);
-  glow.addColorStop(0, 'rgba(232,176,98,0.22)');
-  glow.addColorStop(1, 'rgba(232,176,98,0)');
-  g.fillStyle = glow;
-  g.fillRect(0, 0, W, 1100);
-
-  // Frame.
+  // Thin brass frame.
   g.strokeStyle = 'rgba(184,146,90,0.45)';
   g.lineWidth = 2;
-  g.strokeRect(40, 40, W - 80, RECAP_H - 80);
+  g.beginPath();
+  g.roundRect(40, 40, W - 80, H - 80, 48);
+  g.stroke();
 
-  // 1. Wordmark + date.
-  g.fillStyle = '#EADBC8';
+  // 1. Header.
   g.textBaseline = 'alphabetic';
+  g.fillStyle = CREAM;
   g.font = `700 96px ${DISPLAY}`;
-  g.fillText('lana', 96, 190);
-  const lw = g.measureText('lana').width;
-  g.fillStyle = '#E8B062';
-  g.font = `700 48px ${DISPLAY}`;
-  g.fillText('*', 96 + lw + 4, 140);
-  g.fillStyle = '#A8968C';
+  g.fillText('lana', 96, 180);
+  g.fillStyle = MUTED;
   g.font = `600 24px ${BODY}`;
-  spaced(g, 'BY BLEEDCODE', 100, 232, 5);
+  g.fillText('a game by', 100, 226);
+  bleedcode(g, 100 + g.measureText('a game by ').width, 226, 28);
   const date = (input.date ?? new Date()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   g.textAlign = 'right';
-  g.font = `600 30px ${BODY}`;
-  g.fillText(date, W - 96, 190);
+  g.font = `italic 600 32px ${DISPLAY}`;
+  g.fillText(date, W - 96, 180);
   g.textAlign = 'left';
 
-  // 2. Name + score.
-  g.textAlign = 'center';
-  g.fillStyle = '#EADBC8';
-  g.font = `700 64px ${DISPLAY}`;
-  g.fillText(input.name, W / 2, 380, W - 200);
-  g.font = `800 260px ${DISPLAY}`;
-  g.fillText(String(input.total), W / 2, 640);
-  g.fillStyle = '#A8968C';
-  g.font = `600 36px ${BODY}`;
-  g.fillText('out of 5000', W / 2, 700);
+  // 2. Who played: "lana.bleedcode.space/@ana" for accounts, "Guest (Ana)" for guests.
+  const p = input.player;
+  if (p.kind === 'account') twoTone(g, ['lana.bleedcode.space/', `700 28px ${MONO}`, MUTED], [`@${p.handle}`, `700 50px ${DISPLAY}`, CREAM], 322);
+  else twoTone(g, ['Guest ', `italic 600 40px ${DISPLAY}`, MUTED], [`(${p.name})`, `700 50px ${DISPLAY}`, CREAM], 322);
 
-  // 3. Rank ribbon.
-  const rank = rankTitle(input.total);
-  g.font = `700 54px ${DISPLAY}`;
-  const rw = Math.min(W - 160, g.measureText(rank).width + 120);
-  const ry = 750;
-  g.fillStyle = '#7A2234';
-  g.beginPath();
-  g.moveTo(W / 2 - rw / 2 - 30, ry);
-  g.lineTo(W / 2 + rw / 2 + 30, ry);
-  g.lineTo(W / 2 + rw / 2 + 6, ry + 48);
-  g.lineTo(W / 2 + rw / 2 + 30, ry + 96);
-  g.lineTo(W / 2 - rw / 2 - 30, ry + 96);
-  g.lineTo(W / 2 - rw / 2 - 6, ry + 48);
-  g.closePath();
-  g.fill();
-  g.strokeStyle = 'rgba(184,146,90,0.6)';
-  g.lineWidth = 2;
-  g.strokeRect(W / 2 - rw / 2, ry + 8, rw, 80);
-  g.fillStyle = '#EADBC8';
-  g.fillText(rank, W / 2, ry + 66, rw - 40);
-  g.textAlign = 'left';
-
-  divider(g, 920);
-
-  // 4. Best / worst cards.
-  const idx = input.results.map((_, i) => i);
-  const best = idx.reduce((a, b) => (input.results[b].pct > input.results[a].pct ? b : a), 0);
-  const worst = idx.reduce((a, b) => (input.results[b].pct < input.results[a].pct ? b : a), 0);
-  highlight(g, input, best, 'BEST ROUND', 96, 970);
-  highlight(g, input, worst, 'WORST ROUND', W / 2 + 12, 970);
-
-  divider(g, 1370);
-
-  // 5. All five rounds.
-  input.results.forEach((r, i) => {
-    const y = 1410 + i * 74;
-    cover(g, input.covers[i], 96, y, 60);
-    g.fillStyle = '#EADBC8';
-    g.font = `600 34px ${BODY}`;
-    g.fillText(input.songs[i].title, 180, y + 42, 560);
-    g.font = `600 22px ${BODY}`;
-    const badge = r.mode === 'vinyl' ? 'V' : 'T';
-    g.strokeStyle = r.mode === 'vinyl' ? '#B8925A' : '#C9879A';
-    g.fillStyle = r.mode === 'vinyl' ? '#E8B062' : '#C9879A';
-    g.lineWidth = 2;
-    g.strokeRect(770, y + 12, 38, 38);
-    g.textAlign = 'center';
-    g.fillText(badge, 789, y + 40);
-    g.textAlign = 'right';
-    g.fillStyle = '#EADBC8';
-    g.font = `700 42px ${DISPLAY}`;
-    g.fillText(`${r.pct.toFixed(1)}%`, W - 96, y + 46);
-    g.textAlign = 'left';
+  // 3. The record: the best round's cover on the label, the grade as a sticker.
+  let best = 0;
+  results.forEach((r, i) => {
+    if (r.pct > results[best].pct) best = i;
   });
+  record(g, W / 2, 610, 230, input.covers[best]);
+  gradeSticker(g, W / 2 + 190, 610 + 170, gameGrade(total));
+  g.textAlign = 'center';
+  g.fillStyle = MUTED;
+  g.font = `italic 600 28px ${DISPLAY}`;
+  g.fillText(`on the record: ${input.songs[best]?.title ?? ''}`, W / 2, 898, W - 240);
 
-  // 6. Cat + URL.
+  // 4. Score + rank.
+  g.fillStyle = CREAM;
+  g.font = `800 176px ${DISPLAY}`;
+  g.fillText(String(total), W / 2, 1062);
+  g.fillStyle = MUTED;
+  g.font = `italic 600 34px ${DISPLAY}`;
+  g.fillText('out of 5000', W / 2, 1108);
+  const rank = rankTitle(total);
+  g.font = `700 50px ${DISPLAY}`;
+  const rw = Math.min(W - 200, g.measureText(rank).width + 110);
+  g.strokeStyle = 'rgba(232,176,98,0.55)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.roundRect(W / 2 - rw / 2, 1136, rw, 80, 40);
+  g.stroke();
+  g.fillStyle = CANDLE;
+  g.fillText(rank, W / 2, 1192, rw - 40);
+  const perfects = results.filter((r) => isPerfect(r.finalRatio)).length;
+  if (perfects > 0) {
+    g.fillStyle = MUTED;
+    g.font = `italic 600 28px ${DISPLAY}`;
+    g.fillText(perfects === 1 ? 'with one perfect round' : `with ${perfects} perfect rounds`, W / 2, 1260);
+  }
+  g.textAlign = 'left';
+
+  divider(g, 1294);
+
+  // 5. The five songs, journal style: cover, title, dotted leader, grade and accuracy.
+  results.forEach((r, i) => songLine(g, input, i, r, 1330 + i * 76));
+
+  // 6. Footer: the cat curled up on the left, a candle on the right, the address between.
   const cat = new Cat();
-  cat.setPose(input.total >= 3000 ? 'happy' : 'sad');
-  cat.draw(g, 230, 1850, 240, 0, true);
-  g.fillStyle = '#A8968C';
-  g.textAlign = 'right';
-  g.font = `600 32px ${BODY}`;
-  g.fillText('lana.bleedcode.space', W - 96, 1830);
+  cat.setPose(total >= 3000 ? 'happy' : 'sad');
+  cat.draw(g, 200, 1858, 170, 0, true);
+  candle(g, W - 150, 1852);
+  g.fillStyle = MUTED;
+  g.textAlign = 'center';
+  g.font = `600 28px ${BODY}`;
+  g.fillText('lana.bleedcode.space', W / 2 + 40, 1830);
   g.textAlign = 'left';
   return c;
 }
 
-function highlight(g: CanvasRenderingContext2D, input: RecapInput, i: number, label: string, x: number, y: number) {
-  const w = 1080 / 2 - 108;
-  const r = input.results[i];
-  g.fillStyle = '#241A1E';
-  g.fillRect(x, y, w, 360);
-  g.strokeStyle = '#47333A';
+function songLine(g: CanvasRenderingContext2D, input: RecapInput, i: number, r: RoundResult, y: number) {
+  const W = RECAP_W;
+  cover(g, input.covers[i], 96, y, 60);
+  g.fillStyle = CREAM;
+  g.font = `600 34px ${BODY}`;
+  const title = input.songs[i].title;
+  g.fillText(title, 180, y + 42, 520);
+  const tw = Math.min(520, g.measureText(title).width);
+  const pct = `${r.pct.toFixed(1)}%`;
+  const grade = roundGrade(r.finalRatio);
+  g.font = `700 40px ${DISPLAY}`;
+  const pw = g.measureText(pct).width;
+  g.font = `700 36px ${DISPLAY}`;
+  const gw = g.measureText(grade).width;
+  const right = W - 96;
+  // dotted leader between the title and the numbers
+  const from = 180 + tw + 18;
+  const to = right - pw - gw - 40;
+  g.fillStyle = 'rgba(184,146,90,0.4)';
+  for (let x = from; x < to; x += 12) {
+    g.beginPath();
+    g.arc(x, y + 34, 1.6, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.textAlign = 'right';
+  g.fillStyle = CREAM;
+  g.font = `700 40px ${DISPLAY}`;
+  g.fillText(pct, right, y + 46);
+  g.fillStyle = gradeColor(grade);
+  g.font = `italic 700 36px ${DISPLAY}`;
+  g.fillText(grade, right - pw - 20, y + 45);
+  g.textAlign = 'left';
+}
+
+function gradeColor(grade: string) {
+  if (grade === 'S' || grade[0] === 'A' || grade === 'B') return CANDLE;
+  if (grade === 'C') return CREAM;
+  return '#9C8A90';
+}
+
+/** A record seen from above, with a wine label carrying the grade. */
+/** A record seen from above. Its label is an album cover, like the one on the turntable. */
+function record(g: CanvasRenderingContext2D, cx: number, cy: number, R: number, art: CoverImage | undefined) {
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,0.6)';
+  g.shadowBlur = 50;
+  g.shadowOffsetY = 18;
+  g.fillStyle = '#0E0B0C';
+  g.beginPath();
+  g.arc(cx, cy, R, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  // grooves
+  g.lineWidth = 1.2;
+  for (let r = R * 0.4; r < R * 0.97; r += 5) {
+    g.strokeStyle = `rgba(255,240,225,${r % 40 < 5 ? 0.07 : 0.03})`;
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  // soft sheen from the candle
+  if ('createConicGradient' in g) {
+    const sh = g.createConicGradient(-0.6, cx, cy);
+    sh.addColorStop(0, 'rgba(255,220,170,0)');
+    sh.addColorStop(0.08, 'rgba(255,220,170,0.1)');
+    sh.addColorStop(0.18, 'rgba(255,220,170,0)');
+    sh.addColorStop(0.5, 'rgba(255,220,170,0)');
+    sh.addColorStop(0.58, 'rgba(255,220,170,0.07)');
+    sh.addColorStop(0.68, 'rgba(255,220,170,0)');
+    sh.addColorStop(1, 'rgba(255,220,170,0)');
+    g.fillStyle = sh;
+    g.beginPath();
+    g.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
+    g.fill();
+  }
+  // label: the cover, clipped round, with a soft inner ring and the spindle hole
+  const L = R * 0.4;
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, L, 0, Math.PI * 2);
+  g.clip();
+  if (art) g.drawImage(art, cx - L, cy - L, L * 2, L * 2);
+  else {
+    g.fillStyle = '#84263A';
+    g.fillRect(cx - L, cy - L, L * 2, L * 2);
+  }
+  const shade = g.createRadialGradient(cx, cy, L * 0.55, cx, cy, L);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, 'rgba(0,0,0,0.35)');
+  g.fillStyle = shade;
+  g.fillRect(cx - L, cy - L, L * 2, L * 2);
+  g.restore();
+  g.strokeStyle = 'rgba(0,0,0,0.5)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(cx, cy, L, 0, Math.PI * 2);
+  g.stroke();
+  g.fillStyle = '#C49A5E';
+  g.beginPath();
+  g.arc(cx, cy, 9, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#1A1214';
+  g.beginPath();
+  g.arc(cx, cy, 5, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** The game's grade, as a round wine sticker stuck on the record's sleeve. */
+function gradeSticker(g: CanvasRenderingContext2D, x: number, y: number, grade: string) {
+  const r = 78;
+  g.save();
+  g.translate(x, y);
+  g.rotate(-0.14);
+  g.shadowColor = 'rgba(0,0,0,0.55)';
+  g.shadowBlur = 22;
+  g.shadowOffsetY = 8;
+  const fill = g.createRadialGradient(-r * 0.3, -r * 0.4, 0, 0, 0, r);
+  fill.addColorStop(0, '#A33A4D');
+  fill.addColorStop(1, '#6A1D2C');
+  g.fillStyle = fill;
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = 'rgba(234,219,200,0.35)';
   g.lineWidth = 2;
-  g.strokeRect(x, y, w, 360);
-  g.fillStyle = '#A8968C';
-  g.font = `600 22px ${BODY}`;
-  spaced(g, label, x + 24, y + 44, 4);
-  cover(g, input.covers[i], x + 24, y + 70, 150);
-  g.fillStyle = '#EADBC8';
-  g.font = `700 60px ${DISPLAY}`;
-  g.fillText(`${r.pct.toFixed(1)}%`, x + 192, y + 150, w - 210);
-  g.fillStyle = '#A8968C';
-  g.font = `600 26px ${BODY}`;
-  const d = speedDetail(r.finalRatio);
-  g.fillText(d === 'Perfect' ? 'Perfect' : `${r.finalRatio > 1 ? '+' : '−'}${d}`, x + 192, y + 196, w - 210);
-  g.fillStyle = '#EADBC8';
-  g.font = `700 34px ${DISPLAY}`;
-  g.fillText(input.songs[i].title, x + 24, y + 284, w - 48);
-  g.fillStyle = '#A8968C';
-  g.font = `600 24px ${BODY}`;
-  g.fillText(input.songs[i].album, x + 24, y + 322, w - 48);
+  g.setLineDash([5, 5]);
+  g.beginPath();
+  g.arc(0, 0, r - 9, 0, Math.PI * 2);
+  g.stroke();
+  g.setLineDash([]);
+  g.textAlign = 'center';
+  g.fillStyle = 'rgba(234,219,200,0.8)';
+  g.font = `700 13px ${MONO}`;
+  spacedCenter(g, 'GRADE', 0, -r * 0.42, 3);
+  g.fillStyle = CREAM;
+  g.textBaseline = 'middle';
+  g.font = `800 ${grade.length > 1 ? 60 : 74}px ${DISPLAY}`;
+  g.fillText(grade, 0, 10);
+  g.textBaseline = 'alphabetic';
+  g.restore();
+}
+
+/** A small lit candle (same look as the room's candles). */
+function candle(g: CanvasRenderingContext2D, x: number, base: number) {
+  const w = 34;
+  const h = 96;
+  const top = base - h;
+  glowAt(g, x, top - 18, 130, 0.35);
+  const wax = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  wax.addColorStop(0, '#CDBB9C');
+  wax.addColorStop(0.45, '#F3E8D3');
+  wax.addColorStop(1, '#C9B593');
+  g.fillStyle = wax;
+  g.beginPath();
+  g.roundRect(x - w / 2, top, w, h, [6, 6, 3, 3]);
+  g.fill();
+  g.fillStyle = '#B08848';
+  g.beginPath();
+  g.roundRect(x - w / 2 - 12, base - 4, w + 24, 10, 5);
+  g.fill();
+  g.strokeStyle = '#3A2A22';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(x, top);
+  g.lineTo(x, top - 8);
+  g.stroke();
+  const fl = g.createRadialGradient(x, top - 16, 0, x, top - 18, 16);
+  fl.addColorStop(0, '#FFF6D6');
+  fl.addColorStop(0.4, '#FFD27A');
+  fl.addColorStop(1, 'rgba(232,144,46,0)');
+  g.fillStyle = fl;
+  g.beginPath();
+  g.ellipse(x, top - 20, 9, 18, 0, 0, Math.PI * 2);
+  g.fill();
+}
+
+function glowAt(g: CanvasRenderingContext2D, x: number, y: number, r: number, a: number) {
+  const gl = g.createRadialGradient(x, y, 0, x, y, r);
+  gl.addColorStop(0, `rgba(232,176,98,${a})`);
+  gl.addColorStop(1, 'rgba(232,176,98,0)');
+  g.fillStyle = gl;
+  g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+function divider(g: CanvasRenderingContext2D, y: number) {
+  g.fillStyle = 'rgba(184,146,90,0.55)';
+  g.beginPath();
+  g.roundRect(96, y, 1080 - 192, 2, 1);
+  g.fill();
+  g.beginPath();
+  g.arc(540, y + 1, 8, 0, Math.PI * 2);
+  g.fillStyle = '#C49A5E';
+  g.fill();
 }
 
 function cover(g: CanvasRenderingContext2D, img: CoverImage | undefined, x: number, y: number, s: number) {
+  g.save();
+  g.beginPath();
+  g.roundRect(x, y, s, s, s * 0.16);
+  g.clip();
   if (img) g.drawImage(img, x, y, s, s);
   else {
     g.fillStyle = '#2E2126';
     g.fillRect(x, y, s, s);
   }
-}
-
-function divider(g: CanvasRenderingContext2D, y: number) {
-  g.fillStyle = 'rgba(184,146,90,0.55)';
-  g.fillRect(96, y, 1080 - 192, 2);
-  g.save();
-  g.translate(540, y + 1);
-  g.rotate(Math.PI / 4);
-  g.fillStyle = '#B8925A';
-  g.fillRect(-7, -7, 14, 14);
   g.restore();
 }
 
+/** The bleedcode wordmark: "bleed" cream + "code" red, IBM Plex Mono 700. */
+function bleedcode(g: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  g.save();
+  g.textAlign = 'left';
+  g.font = `700 ${size}px 'IBM Plex Mono', ui-monospace, monospace`;
+  if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-size * 0.04}px`;
+  g.fillStyle = '#F4F0EA';
+  g.fillText('bleed', x, y);
+  g.fillStyle = '#B8304A';
+  g.fillText('code', x + g.measureText('bleed').width, y);
+  g.restore();
+}
+
+function letterWidth(g: CanvasRenderingContext2D, text: string, spacing: number) {
+  let w = 0;
+  for (const ch of text) w += g.measureText(ch).width + spacing;
+  return w - spacing;
+}
+
+/** Letter-spaced text, drawn left to right from x. */
 function spaced(g: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number) {
+  const align = g.textAlign;
+  g.textAlign = 'left';
   let cx = x;
   for (const ch of text) {
     g.fillText(ch, cx, y);
     cx += g.measureText(ch).width + spacing;
   }
+  g.textAlign = align;
+}
+function spacedCenter(g: CanvasRenderingContext2D, text: string, cx: number, y: number, spacing: number) {
+  spaced(g, text, cx - letterWidth(g, text, spacing) / 2, y, spacing);
 }
 
 function grain(g: CanvasRenderingContext2D, w: number, h: number) {
@@ -216,4 +401,26 @@ function grain(g: CanvasRenderingContext2D, w: number, h: number) {
 
 export function recapBlob(c: HTMLCanvasElement): Promise<Blob> {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/png'));
+}
+
+/** Two runs of text on one baseline, centred together and shrunk to fit the card. */
+function twoTone(g: CanvasRenderingContext2D, a: [string, string, string], b: [string, string, string], y: number) {
+  const W = RECAP_W;
+  const maxW = W - 220;
+  g.save();
+  g.font = a[1];
+  const aw = g.measureText(a[0]).width;
+  g.font = b[1];
+  const bw = g.measureText(b[0]).width;
+  const k = Math.min(1, maxW / (aw + bw));
+  g.translate(W / 2 - ((aw + bw) * k) / 2, y);
+  g.scale(k, k);
+  g.textAlign = 'left';
+  g.font = a[1];
+  g.fillStyle = a[2];
+  g.fillText(a[0], 0, 0);
+  g.font = b[1];
+  g.fillStyle = b[2];
+  g.fillText(b[0], aw, 0);
+  g.restore();
 }

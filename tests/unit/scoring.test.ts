@@ -38,3 +38,33 @@ describe('accuracy curve (spec §6.3)', () => {
     expect(rankTitle(5000)).toBe('Born to Die');
   });
 });
+
+describe('round grade and verdict', () => {
+  it('grades by accuracy', async () => {
+    const { roundGrade } = await import('../../shared/scoring.ts');
+    expect(roundGrade(1)).toBe('S');
+    expect(roundGrade(1.01)).toBe('A+');
+    expect(roundGrade(1.03)).toBe('A');
+    expect(roundGrade(1.05)).toBe('B');
+    expect(roundGrade(1.1)).toBe('C');
+    expect(roundGrade(1.2)).toBe('F');
+  });
+  it('names the direction', async () => {
+    const { roundVerdict } = await import('../../shared/scoring.ts');
+    expect(roundVerdict(1)).toBe('Right on the groove');
+    expect(roundVerdict(0.975)).toBe('So close, a touch slow');
+    expect(roundVerdict(1.06)).toBe('A little too fast');
+    expect(roundVerdict(0.85)).toBe('Way too slow');
+  });
+});
+
+describe('game grade', () => {
+  it('follows average accuracy', async () => {
+    const { gameGrade } = await import('../../shared/scoring.ts');
+    expect(gameGrade(5000)).toBe('S');
+    expect(gameGrade(4800)).toBe('A+');
+    expect(gameGrade(4100)).toBe('B');
+    expect(gameGrade(3300)).toBe('C');
+    expect(gameGrade(1000)).toBe('F');
+  });
+});

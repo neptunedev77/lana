@@ -1,28 +1,24 @@
 /**
- * Audio engine (spec §7). One shared AudioContext.
+ * Audio engine. One shared AudioContext. Vinyl only: playbackRate moves speed and pitch together.
  *
- *   AudioBufferSourceNode (playbackRate = ratio, loop)
- *     → PitchShifter worklet (pitch = 1/ratio in Tempo, 1 in Vinyl)
- *     → GainNode (fades) → destination
+ *   AudioBufferSourceNode (playbackRate = ratio, loop) → GainNode (fades) → destination
+ *                                                                        ↘ AnalyserNode (level bars)
  */
-import type { Mode } from '../../shared/types.ts';
-import workletUrl from './pitch-worklet.ts?worker&url';
 
-const SMOOTH = 0.03; // setTargetAtTime constant (spec §5.4)
+const SMOOTH = 0.03; // setTargetAtTime constant: smooth, no zipper noise
 const FADE_IN = 0.2;
 const FADE_OUT = 0.25;
 
 interface Voice {
   src: AudioBufferSourceNode;
-  shifter: AudioWorkletNode | null;
   gain: GainNode;
-  mode: Mode;
 }
 
 class AudioEngine {
   ctx: AudioContext | null = null;
-  private workletReady: Promise<boolean> | null = null;
   private voice: Voice | null = null;
+  private analyser: AnalyserNode | null = null;
+  private levelBuf: Float32Array<ArrayBuffer> | null = null;
 
   /** Must be called inside a user gesture (Play tap). */
   unlock(): AudioContext {
@@ -36,7 +32,6 @@ class AudioEngine {
         }
       }
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
-      this.loadWorklet();
     }
     if (this.ctx.state !== 'running') void this.ctx.resume();
     return this.ctx;
@@ -46,23 +41,13 @@ class AudioEngine {
     return this.ctx?.state === 'running';
   }
 
-  loadWorklet(): Promise<boolean> {
-    if (!this.ctx) return Promise.resolve(false);
-    this.workletReady ??= this.ctx.audioWorklet
-      .addModule(workletUrl)
-      .then(() => true)
-      .catch((e) => {
-        console.error('Pitch worklet failed, Tempo mode will fall back to Vinyl', e);
-        return false;
-      });
-    return this.workletReady;
-  }
-
-  /** Starts a looping voice at `ratio`, fading in. Any previous voice is faded out. */
-  async start(buffer: AudioBuffer, mode: Mode, ratio: number) {
+  /**
+   * Starts a looping voice at `ratio`, fading in. Any previous voice is faded out.
+   * Returns the buffer offset (seconds) it started from.
+   */
+  start(buffer: AudioBuffer, ratio: number, offset = Math.random() * buffer.duration * 0.6, fadeIn = FADE_IN): number {
     const ctx = this.unlock();
     this.stop();
-    const hasWorklet = await this.loadWorklet();
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
@@ -70,23 +55,34 @@ class AudioEngine {
     src.playbackRate.value = ratio;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(1, now + FADE_IN);
-    let shifter: AudioWorkletNode | null = null;
-    if (hasWorklet) {
-      shifter = new AudioWorkletNode(ctx, 'pitch-shifter', {
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        outputChannelCount: [buffer.numberOfChannels],
-      });
-      shifter.parameters.get('pitch')!.value = mode === 'tempo' ? 1 / ratio : 1;
-      src.connect(shifter).connect(gain);
-    } else {
-      src.connect(gain);
-    }
+    gain.gain.linearRampToValueAtTime(1, now + fadeIn);
+    src.connect(gain);
     gain.connect(ctx.destination);
-    // Start at a random point in the loop so rounds don't always open on the same bar.
-    src.start(now, Math.random() * buffer.duration * 0.6);
-    this.voice = { src, shifter, gain, mode };
+    gain.connect(this.getAnalyser(ctx));
+    src.start(now, offset);
+    this.voice = { src, gain };
+    return offset;
+  }
+
+  private getAnalyser(ctx: AudioContext): AnalyserNode {
+    if (!this.analyser) {
+      this.analyser = ctx.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.levelBuf = new Float32Array(this.analyser.fftSize);
+    }
+    return this.analyser;
+  }
+
+  /**
+   * Output loudness (RMS, ~0..1). Drives the "now playing" bars. Loudness doesn't change
+   * with playback speed, so the bars give no hint about the answer.
+   */
+  level(): number {
+    if (!this.analyser || !this.levelBuf || !this.voice) return 0;
+    this.analyser.getFloatTimeDomainData(this.levelBuf);
+    let s = 0;
+    for (let i = 0; i < this.levelBuf.length; i++) s += this.levelBuf[i] * this.levelBuf[i];
+    return Math.min(1, Math.sqrt(s / this.levelBuf.length) * 3.2);
   }
 
   /** Called on every pointer move. Never touches `.value` while playing. */
@@ -96,28 +92,29 @@ class AudioEngine {
     const now = this.ctx.currentTime;
     v.src.playbackRate.cancelScheduledValues(now);
     v.src.playbackRate.setTargetAtTime(ratio, now, SMOOTH);
-    if (v.shifter && v.mode === 'tempo') {
-      const p = v.shifter.parameters.get('pitch')!;
-      p.cancelScheduledValues(now);
-      p.setTargetAtTime(1 / ratio, now, SMOOTH);
-    }
   }
 
-  /** Reveal glide (spec §4.4 / §7.5): exponential ramp to 1× (log-linear in speed). */
-  glideToTrue(from: number, seconds: number) {
+  /**
+   * Vinyl brake: the record slows down and fades out, like lifting a finger onto the platter.
+   * `from` is the current ratio.
+   */
+  brake(from: number, seconds: number) {
     const v = this.voice;
     if (!v || !this.ctx) return;
+    this.voice = null;
     const now = this.ctx.currentTime;
     const rate = v.src.playbackRate;
     rate.cancelScheduledValues(now);
     rate.setValueAtTime(from, now);
-    rate.exponentialRampToValueAtTime(1, now + seconds);
-    if (v.shifter && v.mode === 'tempo') {
-      const p = v.shifter.parameters.get('pitch')!;
-      p.cancelScheduledValues(now);
-      p.setValueAtTime(1 / from, now);
-      p.exponentialRampToValueAtTime(1, now + seconds);
-    }
+    rate.exponentialRampToValueAtTime(Math.max(0.05, from * 0.18), now + seconds);
+    v.gain.gain.cancelScheduledValues(now);
+    v.gain.gain.setValueAtTime(v.gain.gain.value, now);
+    v.gain.gain.setTargetAtTime(0, now + seconds * 0.35, seconds * 0.22);
+    v.src.stop(now + seconds + 0.1);
+    v.src.onended = () => {
+      v.src.disconnect();
+      v.gain.disconnect();
+    };
   }
 
   stop(fade = FADE_OUT) {
@@ -131,7 +128,6 @@ class AudioEngine {
     v.src.stop(now + fade + 0.05);
     v.src.onended = () => {
       v.src.disconnect();
-      v.shifter?.disconnect();
       v.gain.disconnect();
     };
   }

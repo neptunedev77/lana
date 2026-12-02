@@ -1,36 +1,31 @@
-/** Difficulty table and round generator (spec §6.2). All tuning lives here. */
-import type { Mode, RoundSpec } from './types.ts';
-import { type Rng, shuffle, uniform } from './rng.ts';
-import { ratioToSemitones } from './scoring.ts';
+/**
+ * Difficulty table and round generator. All tuning lives here.
+ * Vinyl only: speed and pitch move together, like a real record.
+ */
+import type { RoundSpec } from './types.js';
+import { type Rng, shuffle, uniform } from './rng.js';
 
 export interface RoundDifficulty {
-  /** Probability of tempo mode. */
-  tempoChance: number;
   minOffset: number;
   maxOffset: number;
 }
 
+/** |start offset| in semitones per round: bigger offsets are harder (more to travel and judge). */
 export const DIFFICULTY: RoundDifficulty[] = [
-  { tempoChance: 0, minOffset: 2, maxOffset: 4 },
-  { tempoChance: 0, minOffset: 3, maxOffset: 5 },
-  { tempoChance: 0.4, minOffset: 3.5, maxOffset: 6 },
-  { tempoChance: 1, minOffset: 4, maxOffset: 6.5 },
-  { tempoChance: 1, minOffset: 5, maxOffset: 7 },
+  { minOffset: 2, maxOffset: 4 },
+  { minOffset: 3, maxOffset: 5 },
+  { minOffset: 3.5, maxOffset: 6 },
+  { minOffset: 4, maxOffset: 6.5 },
+  { minOffset: 5, maxOffset: 7 },
 ];
 
-/** Fader range, relative to the round's starting speed. */
+/**
+ * The fader moves ±FADER_RANGE_ST semitones from the round's starting speed. Symmetric and
+ * never clamped further, so where it stops can never hint at the direction of the answer.
+ */
 export const FADER_RANGE_ST = 10;
-/** Tempo mode clamps the playback ratio, since extreme time-stretching sounds broken. */
-export const TEMPO_MIN_RATIO = 0.7;
-export const TEMPO_MAX_RATIO = 1.4;
 export const HIDDEN_FACTOR_MIN = 0.85;
 export const HIDDEN_FACTOR_MAX = 1.15;
-
-/** Max |offset| allowed for a mode and direction. */
-export function offsetCap(mode: Mode, sign: 1 | -1): number {
-  if (mode === 'vinyl') return Infinity;
-  return Math.abs(ratioToSemitones(sign > 0 ? TEMPO_MAX_RATIO : TEMPO_MIN_RATIO));
-}
 
 /** Directions for 5 rounds: random, never the same 3 in a row. */
 export function pickDirections(rng: Rng, n: number): (1 | -1)[] {
@@ -47,23 +42,16 @@ export function generateRounds(rng: Rng, songIds: string[]): RoundSpec[] {
   const dirs = pickDirections(rng, songIds.length);
   return songIds.map((songId, i) => {
     const d = DIFFICULTY[Math.min(i, DIFFICULTY.length - 1)];
-    const mode: Mode = rng() < d.tempoChance ? 'tempo' : 'vinyl';
-    const cap = offsetCap(mode, dirs[i]);
-    const max = Math.min(d.maxOffset, cap);
-    const min = Math.min(d.minOffset, max);
-    const mag = uniform(rng, min, max);
+    const mag = uniform(rng, d.minOffset, d.maxOffset);
     return {
       songId,
-      mode,
-      startOffset: Math.round(dirs[i] * mag * 1000) / 1000,
+      startOffset: Math.round(dirs[i] * mag * 10) / 10,
       hiddenFactor: Math.round(uniform(rng, HIDDEN_FACTOR_MIN, HIDDEN_FACTOR_MAX) * 1000) / 1000,
     };
   });
 }
 
-/**
- * Picks `count` unique songs + `spares`, avoiding recently played ones when the pool allows.
- */
+/** Picks `count` unique songs + `spares`, avoiding recently played ones when the pool allows. */
 export function pickSongs(rng: Rng, pool: string[], recent: string[], count: number, spares: number) {
   const recentSet = new Set(recent);
   const fresh = shuffle(rng, pool.filter((id) => !recentSet.has(id)));
