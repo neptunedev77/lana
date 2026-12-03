@@ -33,7 +33,7 @@ export function speedDetail(finalRatio: number): string {
   return `${Math.abs(d).toFixed(1)}% ${d > 0 ? 'fast' : 'slow'}`;
 }
 
-const RANKS: [number, string][] = [
+export const RANKS: [number, string][] = [
   [4800, 'Born to Die'],
   [4500, 'Young and Beautiful'],
   [4100, 'West Coast'],

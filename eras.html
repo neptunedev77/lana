@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#1b1216" />
+    <title>lana · era designs</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <h1>Your era: ten ways</h1>
+        <p>Each one is the top of the results page. Move the score to see every era.</p>
+      </div>
+      <label class="score-pick">
+        <span>score <b id="score-out">4707</b></span>
+        <input type="range" id="score" min="0" max="5000" step="1" value="4707" />
+      </label>
+    </header>
+    <main class="grid" id="grid"></main>
+    <script type="module" src="/src/eras/main.ts"></script>
+  </body>
+</html>
