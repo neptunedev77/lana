@@ -11,17 +11,25 @@
   <body>
     <main class="wrap">
       <header class="top" id="top" hidden>
-        <h1>lana <span>stats</span></h1>
-        <div class="controls" id="controls" hidden>
-          <div class="seg" role="tablist" aria-label="Range">
-            <button type="button" data-range="today" aria-selected="true">Today</button>
-            <button type="button" data-range="yesterday" aria-selected="false">Yesterday</button>
-            <button type="button" data-range="7" aria-selected="false">7 days</button>
-            <button type="button" data-range="30" aria-selected="false">30 days</button>
+        <div class="top-row">
+          <h1>lana <span>stats</span></h1>
+          <div class="controls" id="controls" hidden>
+            <div class="seg" role="group" aria-label="Range">
+              <button type="button" data-range="today" aria-pressed="true">Today</button>
+              <button type="button" data-range="yesterday" aria-pressed="false">Yesterday</button>
+              <button type="button" data-range="7" aria-pressed="false">7 days</button>
+              <button type="button" data-range="30" aria-pressed="false">30 days</button>
+            </div>
+            <button type="button" class="ghost icon" id="refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></svg></button>
+            <button type="button" class="ghost icon" id="signout" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 16l-4-4 4-4" /><path d="M6 12h10" /></svg></button>
           </div>
-          <button type="button" class="ghost" id="refresh">Refresh</button>
-          <button type="button" class="ghost" id="signout">Sign out</button>
         </div>
+        <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+          <button type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+          <button type="button" role="tab" data-tab="players" aria-selected="false">Players <span class="count" id="n-players"></span></button>
+          <button type="button" role="tab" data-tab="games" aria-selected="false">Games <span class="count" id="n-games"></span></button>
+          <button type="button" role="tab" data-tab="songs" aria-selected="false">Songs <span class="count" id="n-songs"></span></button>
+        </nav>
       </header>
 
       <form class="gate" id="gate" hidden>
@@ -44,71 +52,148 @@
       <p class="note" id="status" role="status"></p>
 
       <section id="dash" hidden>
-        <div class="tiles" id="tiles"></div>
+        <div class="panel" id="panel-overview" role="tabpanel">
+          <div class="tiles" id="tiles"></div>
 
-        <div class="grid">
+          <div class="grid">
+            <article class="card wide">
+              <div class="card-head">
+                <div>
+                  <h2>Activity</h2>
+                  <p class="sub" id="activity-sub"></p>
+                </div>
+              </div>
+              <div class="cols" id="activity"></div>
+            </article>
+            <article class="card">
+              <h2>Where people stop</h2>
+              <p class="sub">Quit from the pause menu or closed the page, by round</p>
+              <div class="bars" id="drop"></div>
+            </article>
+            <article class="card">
+              <h2>Scores</h2>
+              <p class="sub">Finished games by score</p>
+              <div class="bars" id="scores"></div>
+            </article>
+            <article class="card">
+              <h2>Where they came from</h2>
+              <p class="sub">Visits by source</p>
+              <div class="bars" id="sources"></div>
+            </article>
+            <article class="card">
+              <h2>Countries</h2>
+              <p class="sub">Visits</p>
+              <div class="bars" id="countries"></div>
+              <button type="button" class="more" id="countries-more" hidden></button>
+            </article>
+            <article class="card">
+              <h2>Devices</h2>
+              <p class="sub">Visits</p>
+              <div class="bars" id="devices"></div>
+            </article>
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Top players</h2>
+                  <p class="sub">Best score in this range</p>
+                </div>
+                <button type="button" class="link" data-go="players">All players →</button>
+              </div>
+              <ol class="mini" id="top-players"></ol>
+            </article>
+          </div>
+        </div>
+
+        <div class="panel" id="panel-players" role="tabpanel" hidden>
           <article class="card">
-            <h2>Where people stop</h2>
-            <p class="sub">Quit from the pause menu or closed the page, by round</p>
-            <div class="bars" id="drop"></div>
-          </article>
-          <article class="card">
-            <h2>Where they came from</h2>
-            <p class="sub">Visits by source</p>
-            <div class="bars" id="sources"></div>
-          </article>
-          <article class="card">
-            <h2>Countries</h2>
-            <p class="sub">Visits</p>
-            <div class="bars" id="countries"></div>
-          </article>
-          <article class="card">
-            <h2>Scores</h2>
-            <p class="sub">Finished games by score</p>
-            <div class="bars" id="scores"></div>
+            <div class="card-head">
+              <div>
+                <h2>Players</h2>
+                <p class="sub" id="players-sub"></p>
+              </div>
+              <div class="tools">
+                <input id="p-search" type="search" placeholder="Search name, country, IP…" aria-label="Search players" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="players">
+                <thead>
+                  <tr>
+                    <th><button type="button" data-psort="name">Name</button></th>
+                    <th class="num"><button type="button" data-psort="games">Games</button></th>
+                    <th class="num"><button type="button" data-psort="best">Best</button></th>
+                    <th class="num"><button type="button" data-psort="avg">Average</button></th>
+                    <th><button type="button" data-psort="last">Last played</button></th>
+                    <th>Country</th>
+                    <th>Device</th>
+                    <th>Source</th>
+                    <th>IP</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="sub empty" id="players-empty" hidden>No finished games in this range yet.</p>
           </article>
         </div>
 
-        <article class="card">
-          <h2>Songs</h2>
-          <p class="sub">Hardest first: average accuracy across finished games</p>
-          <div class="table-wrap">
-            <table id="songs">
-              <thead><tr><th>Song</th><th class="num">Played</th><th class="num">Avg accuracy</th><th class="num">Perfect (≥98%)</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </article>
+        <div class="panel" id="panel-games" role="tabpanel" hidden>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2>Games</h2>
+                <p class="sub" id="games-sub"></p>
+              </div>
+              <div class="tools">
+                <input id="search" type="search" placeholder="Search name, country, IP…" aria-label="Search games" />
+                <button type="button" class="ghost" id="csv">Export CSV</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="games">
+                <thead>
+                  <tr>
+                    <th><button type="button" data-sort="at">When</button></th>
+                    <th><button type="button" data-sort="name">Name</button></th>
+                    <th class="num"><button type="button" data-sort="total">Score</button></th>
+                    <th>Country</th>
+                    <th>Device</th>
+                    <th>Source</th>
+                    <th>IP</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <button type="button" class="more" id="games-more" hidden></button>
+            <p class="sub empty" id="games-empty" hidden>No finished games in this range yet.</p>
+          </article>
+        </div>
 
-        <article class="card">
-          <div class="games-head">
-            <div>
-              <h2>Games</h2>
-              <p class="sub" id="games-sub"></p>
+        <div class="panel" id="panel-songs" role="tabpanel" hidden>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2>Songs</h2>
+                <p class="sub" id="songs-sub"></p>
+              </div>
             </div>
-            <div class="games-tools">
-              <input id="search" type="search" placeholder="Search name, country, IP…" aria-label="Search games" />
-              <button type="button" class="ghost" id="csv">Export CSV</button>
+            <div class="table-wrap">
+              <table id="songs">
+                <thead>
+                  <tr>
+                    <th><button type="button" data-ssort="title">Song</button></th>
+                    <th class="num"><button type="button" data-ssort="n">Played</button></th>
+                    <th class="acc-col"><button type="button" data-ssort="avg">Avg accuracy</button></th>
+                    <th class="num"><button type="button" data-ssort="perfect">Perfect (≥98%)</button></th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
             </div>
-          </div>
-          <div class="table-wrap">
-            <table id="games">
-              <thead>
-                <tr>
-                  <th><button type="button" data-sort="at">When</button></th>
-                  <th><button type="button" data-sort="name">Name</button></th>
-                  <th class="num"><button type="button" data-sort="total">Score</button></th>
-                  <th>Country</th>
-                  <th>Device</th>
-                  <th>Source</th>
-                  <th>IP</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <p class="sub" id="games-empty" hidden>No finished games in this range yet.</p>
-        </article>
+            <button type="button" class="more" id="songs-more" hidden></button>
+          </article>
+        </div>
       </section>
     </main>
     <script type="module" src="/src/admin/main.ts"></script>
