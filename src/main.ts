@@ -170,7 +170,9 @@ for (const [id, dir] of [['nudge-up', 1], ['nudge-down', -1]] as const) {
 
 // ───────────────────────── home
 function renderHome() {
-  const best = local.best;
+  // Signed in, the account's best (it includes the guest games it took over); as a guest, this device's.
+  // Nobody yet (a first visit, or just signed out), no best: an old one left on the device isn't theirs.
+  const best = account.player ? account.player.best : account.who ? local.best : 0;
   ui.homeBest.innerHTML = best > 0 ? `your best <strong>${best}</strong> / 5000` : 'five songs · one record · listen closely';
   table.cat.setMood('idle');
   renderWho();
@@ -190,6 +192,7 @@ if (!ACCOUNTS) {
 // Only a change of account counts (a guest typing their name keeps the game already loading).
 let preparedFor = account.player?.handle ?? null;
 account.onChange((p) => {
+  if (phase === 'home') renderHome();
   const handle = p?.handle ?? null;
   if (handle === preparedFor) return;
   preparedFor = handle;

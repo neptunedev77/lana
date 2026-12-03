@@ -51,9 +51,10 @@ const PLAYER_KEY = 'lana.account';
 const GUEST_KEY = 'lana.guestName';
 const PENDING_KEY = 'lana.pendingScore';
 
+/** The guest's name and this device's best and recent games: on sign-in they belong to the account now, and signed out they start over. */
 function forgetGuest() {
   try {
-    localStorage.removeItem(GUEST_KEY);
+    for (const key of [GUEST_KEY, 'lana.best', 'lana.history']) localStorage.removeItem(key);
   } catch {
     /* private mode */
   }
