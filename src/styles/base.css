@@ -2462,31 +2462,28 @@ a:focus-visible {
   display: none;
 }
 
-/* Phones: the recap card is the hero of the results and fills the panel. */
-.final-list .cover-link {
-  display: block;
-  border-radius: var(--r-xs);
+/* Results: the recap card is the hero, centred and filling the panel. It already lists the
+   five songs (each round linked to Apple Music as it was played), so no separate list. */
+.final-body {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
 }
-@media (max-width: 520px) {
-  .final-body {
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 10px;
-  }
-  .recap-preview {
-    flex: 1 1 0;
-    min-height: 0;
-    height: auto;
-    max-height: none;
-    width: auto;
-    max-width: 100%;
-  }
-  /* The card already lists the songs (each round linked to Apple Music as it was played). */
-  .final-list {
-    display: none;
-  }
-  /* The whole card is the tap target here; the corner icon would sit on the wordmark. */
+.recap-preview {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  width: auto;
+  max-width: 100%;
+}
+.final-list {
+  display: none;
+}
+/* Touch screens: the whole card is the tap target; the corner icon would sit on the wordmark. */
+@media (hover: none) {
   .recap-expand {
     display: none;
   }
