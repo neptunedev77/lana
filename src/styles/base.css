@@ -783,6 +783,7 @@ a:focus-visible {
   right: 16px;
   width: 44px;
   height: 44px;
+  min-height: 0;
   padding: 0;
   border-radius: 50%;
   font-size: 22px;
@@ -2501,7 +2502,59 @@ a:focus-visible {
 .songs-toggle {
   display: none;
 }
+/* The recap with a "View your card" line under it, so it reads as the card you get, not a picture. */
+.recap-col {
+  flex: none;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.recap-col .recap-preview {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+.recap-view {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--muted);
+  font: 500 12.5px var(--font-body);
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+.recap-view svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.recap-view:hover,
+.recap-col:has(.recap-preview:hover) .recap-view {
+  color: var(--candle);
+  background: rgb(232 176 98 / 0.08);
+}
 @media (max-width: 600px) {
+  /* Phones: the expand button already shows on the card; no room for a line under it. */
+  .recap-col {
+    display: contents;
+  }
+  .recap-view {
+    display: none;
+  }
   .final-body {
     flex-direction: column;
     align-items: stretch;

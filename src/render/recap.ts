@@ -141,14 +141,17 @@ export async function renderRecap(input: RecapInput): Promise<HTMLCanvasElement>
   return c;
 }
 
+/** The text, cut with "…" so it fits in `max` pixels at the current font. */
+function clip(g: CanvasRenderingContext2D, text: string, max: number): string {
+  if (g.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 1 && g.measureText(`${t.trimEnd()}…`).width > max) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
+
 function songLine(g: CanvasRenderingContext2D, input: RecapInput, i: number, r: RoundResult, y: number) {
   const W = RECAP_W;
   cover(g, input.covers[i], 96, y, 60);
-  g.fillStyle = CREAM;
-  g.font = `600 34px ${BODY}`;
-  const title = input.songs[i].title;
-  g.fillText(title, 180, y + 42, 520);
-  const tw = Math.min(520, g.measureText(title).width);
   const pct = `${r.pct.toFixed(1)}%`;
   const grade = roundGrade(r.finalRatio);
   g.font = `700 40px ${DISPLAY}`;
@@ -156,6 +159,12 @@ function songLine(g: CanvasRenderingContext2D, input: RecapInput, i: number, r: 
   g.font = `700 36px ${DISPLAY}`;
   const gw = g.measureText(grade).width;
   const right = W - 96;
+  // A long title is cut with "…" rather than squeezed (squeezed letters look broken).
+  g.fillStyle = CREAM;
+  g.font = `600 34px ${BODY}`;
+  const title = clip(g, input.songs[i].title, right - pw - gw - 60 - 180);
+  g.fillText(title, 180, y + 42);
+  const tw = g.measureText(title).width;
   // dotted leader between the title and the numbers
   const from = 180 + tw + 18;
   const to = right - pw - gw - 40;

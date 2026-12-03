@@ -639,6 +639,7 @@ function openRecap(open: boolean) {
   if (open) ui.recapClose.focus({ preventScroll: true });
 }
 ui.recapOpenArea.addEventListener('click', () => openRecap(true));
+document.getElementById('recap-view')!.addEventListener('click', () => openRecap(true));
 ui.recapClose.addEventListener('click', () => openRecap(false));
 ui.recapModal.addEventListener('click', (e) => {
   if (e.target === ui.recapModal || (e.target as HTMLElement).classList.contains('recap-modal-inner')) openRecap(false);
