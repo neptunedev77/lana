@@ -428,6 +428,7 @@ td {
 }
 tr.row {
   cursor: pointer;
+  transition: background-color 0.2s;
 }
 tr.row:hover,
 tr.row.open {
@@ -445,6 +446,12 @@ tr.row.open td:first-child::before {
   width: 2px;
   border-radius: 2px;
   background: var(--candle);
+  animation: bar-in 0.28s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+@keyframes bar-in {
+  from {
+    transform: scaleY(0);
+  }
 }
 tr.detail[hidden] {
   display: none;
@@ -478,6 +485,13 @@ button.pill:hover {
 }
 .p-game {
   border-radius: var(--r-sm);
+  transition:
+    background-color 0.25s,
+    box-shadow 0.25s;
+}
+.p-game.closing {
+  background: transparent;
+  box-shadow: none;
 }
 .p-game[open] {
   background: var(--surface);
@@ -487,6 +501,7 @@ button.pill:hover {
   display: none;
 }
 .p-line {
+  transition: background-color 0.2s;
   display: grid;
   grid-template-columns: 64px 92px 1fr auto;
   align-items: center;
@@ -537,6 +552,9 @@ button.pill:hover {
 }
 tr.detail td {
   background: var(--bg);
+  padding: 0;
+}
+.detail-in {
   padding: 12px 14px;
 }
 .rounds {
@@ -1282,6 +1300,7 @@ td.acc {
 }
 @media (prefers-reduced-motion: reduce) {
   .panel,
+  tr.row.open td:first-child::before,
   #refresh.spin svg {
     animation: none;
   }

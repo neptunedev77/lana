@@ -285,18 +285,56 @@ function roundsList(g: Game) {
   return ol;
 }
 
+// ───────────────────────── soft open / close
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const EASE = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
+
+/** Eases a block open or shut (height and a light fade), from wherever it is now. `done` runs at the end. */
+function slide(box: HTMLElement, open: boolean, done?: () => void) {
+  const running = box.getAnimations();
+  const cur = box.getBoundingClientRect().height;
+  const curOpacity = getComputedStyle(box).opacity;
+  running.forEach((a) => a.cancel());
+  if (calm.matches) return done?.();
+  const full = box.scrollHeight;
+  const from = running.length ? cur : open ? 0 : full;
+  const to = open ? full : 0;
+  box.style.overflow = 'hidden';
+  const a = box.animate(
+    [
+      { height: `${from}px`, opacity: running.length ? curOpacity : open ? 0 : 1 },
+      { height: `${to}px`, opacity: open ? 1 : 0 },
+    ],
+    { duration: open ? 280 : 200, easing: open ? EASE : 'cubic-bezier(0.4, 0, 0.6, 1)' },
+  );
+  a.onfinish = () => {
+    box.style.overflow = '';
+    done?.();
+  };
+}
+
 /** Makes a table row open and close the row after it (click, Enter or Space). */
 function expandable(tr: HTMLTableRowElement, detail: HTMLTableRowElement, key: string, open: Set<string>) {
   tr.tabIndex = 0;
   tr.setAttribute('aria-expanded', String(open.has(key)));
   detail.hidden = !open.has(key);
   tr.classList.toggle('open', open.has(key));
+  // The row's content sits in one box, so it can ease open (table rows can't).
+  const td = detail.firstElementChild as HTMLElement;
+  const inner = el('div', 'detail-in');
+  inner.append(...td.childNodes);
+  td.append(inner);
   const toggle = () => {
-    detail.hidden = !detail.hidden;
-    if (detail.hidden) open.delete(key);
-    else open.add(key);
-    tr.classList.toggle('open', !detail.hidden);
-    tr.setAttribute('aria-expanded', String(!detail.hidden));
+    const opening = !open.has(key);
+    if (opening) open.add(key);
+    else open.delete(key);
+    tr.classList.toggle('open', opening);
+    tr.setAttribute('aria-expanded', String(opening));
+    if (opening) {
+      detail.hidden = false;
+      slide(inner, true);
+    } else slide(inner, false, () => (detail.hidden = true));
   };
   tr.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('button, a')) return;
@@ -309,6 +347,30 @@ function expandable(tr: HTMLTableRowElement, detail: HTMLTableRowElement, key: s
       toggle();
     }
   });
+}
+
+/** A <details> whose body eases open and shut instead of jumping. */
+function softDetails(box: HTMLDetailsElement, summary: HTMLElement, body: HTMLElement) {
+  summary.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!box.open || box.classList.contains('closing')) {
+      box.classList.remove('closing');
+      box.open = true;
+      slide(body, true);
+    } else {
+      box.classList.add('closing');
+      slide(body, false, () => {
+        box.classList.remove('closing');
+        box.open = false;
+      });
+    }
+  });
+}
+
+/** Newly shown items drift in, one after another. */
+function reveal(nodes: HTMLElement[]) {
+  if (calm.matches) return;
+  nodes.forEach((n, i) => n.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: Math.min(i, 8) * 25, easing: EASE, fill: 'backwards' }));
 }
 
 /** Sortable header buttons: clicking the active one flips the direction. */
@@ -746,15 +808,20 @@ function renderPlayers() {
         chips.append(c);
       }
       line.append(el('span', 'p-n', `Game ${p.games.length - i}`), el('span', 'sub nowrap', when(g.at)), chips, el('span', 'p-score', fmt(g.total)));
-      box.append(line, roundsList(g));
+      const body = el('div', 'p-body');
+      body.append(roundsList(g));
+      box.append(line, body);
+      softDetails(box as HTMLDetailsElement, line, body);
       list2.append(box);
     });
     if (p.games.length > SHOWN) {
       const more = el('button', 'more', `Show all ${p.games.length} games`);
       more.type = 'button';
       more.addEventListener('click', () => {
-        list2.querySelectorAll<HTMLElement>('.p-game[hidden]').forEach((x) => (x.hidden = false));
+        const shown = [...list2.querySelectorAll<HTMLElement>('.p-game[hidden]')];
+        shown.forEach((x) => (x.hidden = false));
         more.remove();
+        reveal(shown);
       });
       list2.append(more);
     }
@@ -828,8 +895,10 @@ function renderGames() {
   more.textContent = `Show more (${fmt(Math.min(PAGE, list.length - gamesShown))} of ${fmt(list.length - gamesShown)} left)`;
 }
 $('games-more').addEventListener('click', () => {
+  const before = gamesShown;
   gamesShown += PAGE;
   renderGames();
+  reveal([...$('games').querySelectorAll<HTMLElement>('tbody tr.row')].slice(before));
 });
 $<HTMLInputElement>('search').addEventListener('input', (e) => {
   query = (e.target as HTMLInputElement).value.trim();
@@ -901,6 +970,7 @@ function renderSongs() {
 $('songs-more').addEventListener('click', () => {
   songsAll = !songsAll;
   renderSongs();
+  if (songsAll) reveal([...$('songs').querySelectorAll<HTMLElement>('tbody tr')].slice(SONGS_SHOWN));
 });
 sortHeaders<SSort>('ssort', () => sSort, (s) => (sSort = s), ['title', 'avg'], renderSongs);
 
