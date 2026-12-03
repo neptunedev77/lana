@@ -2520,18 +2520,59 @@ a:focus-visible {
   .songs-toggle[aria-expanded='true'] svg {
     transform: rotate(180deg);
   }
+  /* Opening: the list grows from nothing (so the recap above eases smaller with it, frame by
+     frame), then the rows drift in one after another. Closing runs the same way back. */
   .final-list {
-    display: none;
     flex: none;
     gap: 6px;
+    max-height: 0;
+    margin-top: -8px; /* cancels the panel gap while closed */
+    overflow: hidden;
+    visibility: hidden;
+    transition:
+      max-height 0.42s var(--ease),
+      margin-top 0.42s var(--ease),
+      visibility 0s linear 0.42s;
   }
   .final-body.songs-open .final-list {
-    display: flex;
-    animation: songs-in 0.3s var(--ease);
+    max-height: 190px;
+    margin-top: 0;
+    visibility: visible;
+    transition:
+      max-height 0.42s var(--ease),
+      margin-top 0.42s var(--ease),
+      visibility 0s;
   }
   /* Compact rows: cover (opens Apple Music), title, %. */
   .final-list li {
     grid-template-columns: 28px 1fr auto;
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity 0.2s var(--ease),
+      transform 0.2s var(--ease);
+  }
+  .final-body.songs-open .final-list li {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.32s var(--ease),
+      transform 0.38s var(--spring);
+  }
+  .final-body.songs-open .final-list li:nth-child(1) {
+    transition-delay: 0.08s;
+  }
+  .final-body.songs-open .final-list li:nth-child(2) {
+    transition-delay: 0.13s;
+  }
+  .final-body.songs-open .final-list li:nth-child(3) {
+    transition-delay: 0.18s;
+  }
+  .final-body.songs-open .final-list li:nth-child(4) {
+    transition-delay: 0.23s;
+  }
+  .final-body.songs-open .final-list li:nth-child(5) {
+    transition-delay: 0.28s;
   }
   .final-list .cover-slot {
     width: 28px;
@@ -2543,10 +2584,12 @@ a:focus-visible {
     font-size: 13px;
   }
 }
-@keyframes songs-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
+@media (max-width: 600px) and (prefers-reduced-motion: reduce) {
+  .final-list,
+  .final-list li,
+  .final-body.songs-open .final-list,
+  .final-body.songs-open .final-list li {
+    transition: none;
   }
 }
 /* Touch screens: the whole card is the tap target; the corner icon would sit on the wordmark. */
