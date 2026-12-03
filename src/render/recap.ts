@@ -116,11 +116,10 @@ export async function renderRecap(input: RecapInput): Promise<HTMLCanvasElement>
   g.fillStyle = CANDLE;
   g.fillText(rank, W / 2, 1192, rw - 40);
   const perfects = results.filter((r) => isPerfect(r.finalRatio)).length;
-  if (perfects > 0) {
-    g.fillStyle = MUTED;
-    g.font = `italic 600 28px ${DISPLAY}`;
-    g.fillText(perfects === 1 ? 'with one perfect round' : `with ${perfects} perfect rounds`, W / 2, 1260);
-  }
+  g.fillStyle = MUTED;
+  g.font = `italic 600 28px ${DISPLAY}`;
+  const withPerfects = perfects === 1 ? 'with one perfect round' : `with ${perfects} perfect rounds`;
+  g.fillText(perfects > 0 ? `your era, ${withPerfects}` : 'your era', W / 2, 1260);
   g.textAlign = 'left';
 
   divider(g, 1294);

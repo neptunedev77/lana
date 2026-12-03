@@ -10,7 +10,7 @@ import '@fontsource/ibm-plex-mono/latin-700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 
-import { accuracy, points, rankTitle, ROUND_SECONDS, ROUNDS, roundGrade, roundVerdict } from '../shared/scoring.ts';
+import { accuracy, nextRank, points, rankTitle, ROUND_SECONDS, ROUNDS, roundGrade, roundVerdict } from '../shared/scoring.ts';
 import type { GameSpec, RoundResult, Song } from '../shared/types.ts';
 import { fetchCard, newGame, sendCard } from './api/client.ts';
 import { account, ApiError, invite, pending, pendingFrom, type PendingScore, placeOf, submitScore } from './api/account.ts';
@@ -75,6 +75,7 @@ const ui = {
   quit: $<HTMLButtonElement>('quit'),
   finalTotal: $('final-total'),
   finalRank: $('final-rank'),
+  finalEra: $('final-era'),
   finalList: $('final-list'),
   finalStatus: $('final-status'),
   finalSignin: $<HTMLButtonElement>('final-signin'),
@@ -471,6 +472,9 @@ async function showFinal() {
   localBest = isBest;
   prepareNextGame(); // for "Play again"
   ui.finalRank.textContent = rankTitle(total);
+  // The title is an era earned by score, so say so, and how far the next one is.
+  const next = nextRank(total);
+  ui.finalEra.textContent = next ? `your era · ${next.points} points to ${next.title}` : 'your era · the highest one';
   countUp(1200, (t) => (ui.finalTotal.textContent = String(Math.round(total * t))));
   const token = game.spec.gameToken;
   submission = token ? pendingFrom(token, game.results) : null;

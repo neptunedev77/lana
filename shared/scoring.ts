@@ -47,6 +47,14 @@ export function rankTitle(total: number): string {
   return RANKS.find(([min]) => total >= min)![1];
 }
 
+/** The era above this score and how many points it takes to reach it (null at the top). */
+export function nextRank(total: number): { title: string; points: number } | null {
+  const i = RANKS.findIndex(([min]) => total >= min);
+  if (i <= 0) return null;
+  const [min, title] = RANKS[i - 1];
+  return { title, points: min - total };
+}
+
 /** Letter grade for one round: S (perfect), A+, A, B, C, D, F. */
 export function roundGrade(finalRatio: number): string {
   if (isPerfect(finalRatio)) return 'S';
