@@ -51,6 +51,14 @@ const PLAYER_KEY = 'lana.account';
 const GUEST_KEY = 'lana.guestName';
 const PENDING_KEY = 'lana.pendingScore';
 
+function forgetGuest() {
+  try {
+    localStorage.removeItem(GUEST_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
 async function call<T>(path: string, body?: unknown, timeout = 8000): Promise<T> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeout);
@@ -146,6 +154,8 @@ export const account = {
   signedIn(r: AuthReply) {
     if (r.status === 'in') {
       this.lastClaimed = r.claimed;
+      // The guest name is done with: its games moved to the account, and signing out starts fresh.
+      forgetGuest();
       this.set(r.player);
       invite.reset();
     }
@@ -178,6 +188,8 @@ export const account = {
   },
 
   async logout() {
+    // Signed out, the next Play asks who's listening again (not the old guest name).
+    forgetGuest();
     this.set(null);
     await call('/api/logout', {}).catch(() => {});
   },
