@@ -662,7 +662,7 @@ let countriesAll = false;
 const SAGE = '#a9b98f';
 const utcDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 const VIA_NAMES: Record<string, string> = { email: 'Email code', google: 'Google' };
-const FROM_NAMES: Record<string, string> = { invite: 'Save invite (results)', chip: '“Log in to save” (results)', home: 'Log in (home)', guest: 'First Play', other: 'Other' };
+const FROM_NAMES: Record<string, string> = { invite: 'Save invite (results)', chip: '“Sign up to save” (results)', home: 'Log in (home)', guest: 'First Play', other: 'Other' };
 
 /** The three account cards: new accounts, the sign-up funnel, where they start (and who plays). */
 function renderAccountCards(made: Account[], games: Game[], prevMade: number | null) {

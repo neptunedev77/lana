@@ -239,6 +239,11 @@ export async function keepGuestGame(deviceId: string, g: GuestGame) {
 
 const WEEK_TTL = 21 * 24 * 3600;
 
+/** A returning player signed in on this device: its guest games stay off their account, and are dropped. */
+export async function dropGuestGames(deviceId: string) {
+  await redis().del(guestGamesKey(deviceId));
+}
+
 /**
  * Moves this device's guest games to the player: stats, history and the boards
  * (this week's board only counts games from this week). Returns how many moved.

@@ -732,8 +732,8 @@ function signInFromResults(from: 'invite' | 'chip') {
       submission = null;
       inviteCard.hidden = ui.finalSignin.hidden = ui.finalRetry.hidden = true;
       invalidateBoards();
-      // The server only keeps games it can check; one it couldn't (too quick, too old) isn't on the account.
-      setStatus(account.lastClaimed ? `Saved to @${account.player.handle}` : `Signed in as @${account.player.handle} · this game couldn’t be saved`);
+      // Only a new account takes the guest games (and only ones the server could check); an existing one takes none.
+      setStatus(account.lastClaimed ? `Saved to @${account.player.handle}` : `Signed in as @${account.player.handle} · guest games only go to new accounts`);
       void drawRecap();
     },
   });

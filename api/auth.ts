@@ -5,24 +5,30 @@
  *  {step:'google', accessToken, deviceId}    → "Continue with Google"              → the same (or {credential}: an ID token)
  *  {step:'claim',  ticket, handle, deviceId} → creates the account with that @     → signed in
  * Signed in: {status:'in', player, claimed} plus the session cookie. New: {status:'new', ticket, email}.
- * Signing in moves the games this device played as a guest to the account (`claimed` says how many).
+ * A new account takes the games this device played as a guest (`claimed` says how many). An account that
+ * already existed takes none: they're dropped, so a guest name played on a shared phone never lands on it.
  * Each step may say `from`: where the sign-in sheet was opened (invite, chip, home, guest), for the admin.
  * Counted per day (see _lib/stats.ts): codes sent and checked, new accounts and sign-ins by method.
  */
 import { cleanEmail, validateEmail, validateHandle } from '../shared/names.js';
 import { checkLoginCode, devMail, newLoginCode, readTicket, sendLoginCode, signTicket, verifyGoogle } from './_lib/auth.js';
 import { body, clientIp, fail, json } from './_lib/http.js';
-import { claimGuestGames, createPlayer, noteLogin, ORIGINS, type Player, playerByEmail, publicPlayer, type SignInVia } from './_lib/players.js';
+import { claimGuestGames, createPlayer, dropGuestGames, noteLogin, ORIGINS, type Player, playerByEmail, publicPlayer, type SignInVia } from './_lib/players.js';
 import { hit, isLimited, minutesLeft, registerBlocked } from './_lib/ratelimit.js';
 import { startSession } from './_lib/session.js';
 import { cleanDeviceId, countStats, oneOf } from './_lib/stats.js';
 
 type Body = { step: string; email: string; code: string; credential: string; accessToken: string; ticket: string; handle: string; deviceId: string; from: string };
 
-/** Signs the player in here, bringing this device's guest games along. `isNew`: the account was just made. */
+/** Signs the player in here. `isNew`: the account was just made, so it takes this device's guest games. */
 async function signIn(req: Request, made: Player, rawDeviceId: unknown, via: SignInVia, isNew: boolean): Promise<Response> {
   const deviceId = cleanDeviceId(rawDeviceId);
-  const { player, count } = deviceId === 'none' ? { player: made, count: 0 } : await claimGuestGames(made, deviceId);
+  let player = made;
+  let count = 0;
+  if (deviceId !== 'none') {
+    if (isNew) ({ player, count } = await claimGuestGames(made, deviceId));
+    else await dropGuestGames(deviceId);
+  }
   if (!isNew) await noteLogin(player);
   await countStats({ [isNew ? `acct_new:${via}` : `login:${via}`]: 1, ...(isNew ? { [`acct_from:${made.from || 'other'}`]: 1 } : {}), claimed_games: count });
   const cookie = await startSession(req, player.id);

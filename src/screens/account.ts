@@ -162,7 +162,7 @@ type Reason = 'play' | 'login' | 'save';
 const EMAIL_COPY: Record<Reason, [string, string, string]> = {
   play: ['log in or sign up', 'Your email', 'We’ll email you a code. No password to remember.'],
   login: ['log in or sign up', 'Your email', 'We’ll email you a code. No password to remember.'],
-  save: ['save your progress', 'Your email', 'Your games so far come with you. We’ll email you a code, no password.'],
+  save: ['save your progress', 'Your email', 'A new account keeps the games you just played. We’ll email you a code, no password.'],
 };
 
 /**

@@ -209,6 +209,21 @@ describe('accounts', () => {
     // Claimed once: another account made on the same device gets nothing.
     expect((await signUp('bo_x', 'bo@example.com', deviceId)).claimed).toBe(0);
   });
+
+  it('leaves guest games off an account that already existed', async () => {
+    await signUp('ana', 'ana@example.com');
+    const deviceId = 'device-5678-efgh';
+    const spec = (await (await game(req('game', { recentSongIds: [] }))).json()) as GameSpec;
+    vi.setSystemTime(Date.now() + 60_000);
+    const results = spec.rounds.map(() => ({ finalRatio: 1, durationMs: 10_000 }));
+    await trackApi(req('track', { kind: 'game', gameToken: spec.gameToken, results, player: { kind: 'guest', name: 'Visitor' }, deviceId, source: 'direct', device: 'mobile' }));
+    expect((await auth(req('auth', { step: 'send', email: 'ana@example.com' }))).status).toBe(200);
+    const back = await (await auth(req('auth', { step: 'verify', email: 'ana@example.com', code: inbox.get('ana@example.com'), deviceId }))).json();
+    expect(back).toMatchObject({ status: 'in', claimed: 0 });
+    expect(await (await profile(req('profile?h=ana'))).json()).toMatchObject({ games: 0 });
+    // Dropped, not kept for later: a new account made on this device doesn't get them either.
+    expect((await signUp('bo_x', 'bo@example.com', deviceId)).claimed).toBe(0);
+  });
 });
 
 describe('scores', () => {
