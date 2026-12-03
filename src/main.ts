@@ -767,6 +767,30 @@ function pauseForInterruption() {
   openPause('away');
 }
 
+// Volume (pause menu): remembered on this device; the speaker toggles mute and back.
+const volInput = $<HTMLInputElement>('volume');
+const volMute = $<HTMLButtonElement>('vol-mute');
+let volBeforeMute = engine.volume || 1;
+function showVolume() {
+  const v = Math.round(engine.volume * 100);
+  volInput.value = String(v);
+  volInput.style.setProperty('--fill', `${v}%`);
+  $('vol-value').textContent = String(v);
+  volMute.dataset.level = v === 0 ? 'mute' : v < 50 ? 'low' : 'high';
+  volMute.setAttribute('aria-pressed', String(v === 0));
+  volMute.setAttribute('aria-label', v === 0 ? 'Unmute' : 'Mute');
+}
+volInput.addEventListener('input', () => {
+  engine.setVolume(Number(volInput.value) / 100);
+  if (engine.volume > 0) volBeforeMute = engine.volume;
+  showVolume();
+});
+volMute.addEventListener('click', () => {
+  engine.setVolume(engine.volume > 0 ? 0 : volBeforeMute || 1);
+  showVolume();
+});
+showVolume();
+
 ui.pauseBtn.addEventListener('click', () => openPause('user'));
 ui.resume.addEventListener('click', () => void resumeGame());
 ui.quit.addEventListener('click', () => {

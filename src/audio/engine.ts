@@ -1,13 +1,25 @@
 /**
  * Audio engine. One shared AudioContext. Vinyl only: playbackRate moves speed and pitch together.
  *
- *   AudioBufferSourceNode (playbackRate = ratio, loop) → GainNode (fades) → destination
- *                                                                        ↘ AnalyserNode (level bars)
+ *   AudioBufferSourceNode (playbackRate = ratio, loop) → GainNode (fades) → master (volume) → destination
+ *                                                                        ↘ AnalyserNode (level bars, before the volume)
  */
 
 const SMOOTH = 0.03; // setTargetAtTime constant: smooth, no zipper noise
 const FADE_IN = 0.2;
 const FADE_OUT = 0.25;
+
+const VOLUME_KEY = 'lana.volume';
+const readVolume = () => {
+  try {
+    const v = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+  } catch {
+    return 1;
+  }
+};
+/** Ears hear loudness roughly logarithmically: a squared slider feels even from end to end. */
+const curve = (v: number) => v * v;
 
 interface Voice {
   src: AudioBufferSourceNode;
@@ -19,6 +31,9 @@ class AudioEngine {
   private voice: Voice | null = null;
   private analyser: AnalyserNode | null = null;
   private levelBuf: Float32Array<ArrayBuffer> | null = null;
+  private master: GainNode | null = null;
+  /** The player's volume, 0..1, kept on this device. */
+  private vol = readVolume();
 
   /** Must be called inside a user gesture (Play tap). */
   unlock(): AudioContext {
@@ -57,11 +72,35 @@ class AudioEngine {
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(1, now + fadeIn);
     src.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getMaster(ctx));
     gain.connect(this.getAnalyser(ctx));
     src.start(now, offset);
     this.voice = { src, gain };
     return offset;
+  }
+
+  private getMaster(ctx: AudioContext): GainNode {
+    if (!this.master) {
+      this.master = ctx.createGain();
+      this.master.gain.value = curve(this.vol);
+      this.master.connect(ctx.destination);
+    }
+    return this.master;
+  }
+
+  get volume() {
+    return this.vol;
+  }
+
+  /** Sets the volume (0..1) and remembers it. */
+  setVolume(v: number) {
+    this.vol = Math.min(1, Math.max(0, v));
+    try {
+      localStorage.setItem(VOLUME_KEY, String(this.vol));
+    } catch {
+      /* private mode */
+    }
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(curve(this.vol), this.ctx.currentTime, SMOOTH);
   }
 
   private getAnalyser(ctx: AudioContext): AnalyserNode {

@@ -135,6 +135,13 @@
               <div><span id="pause-time">60</span><small>seconds left</small></div>
               <div><span id="pause-total">0</span><small>points</small></div>
             </div>
+            <div class="volume">
+              <button class="vol-icon" type="button" id="vol-mute" aria-label="Mute" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" /><path class="w1" d="M15 9.5a3.5 3.5 0 0 1 0 5" /><path class="w2" d="M17.5 7a7 7 0 0 1 0 10" /><path class="x" d="m16 9.5 5 5m0-5-5 5" /></svg>
+              </button>
+              <input class="vol-range" id="volume" type="range" min="0" max="100" step="1" value="100" aria-label="Volume" />
+              <span class="vol-value" id="vol-value" aria-hidden="true">100</span>
+            </div>
             <button class="btn primary big" type="button" id="resume">Resume</button>
             <div class="pause-row">
               <button class="btn" type="button" id="restart">Restart</button>
