@@ -2498,6 +2498,29 @@ a:focus-visible {
 .final-body {
   justify-content: center;
   gap: 20px;
+  /* Never taller than its content needs (a zoomed-out or very tall window), never so short that
+     the songs spill out (zoomed in, a short laptop screen): then the page scrolls instead. */
+  max-height: 400px;
+  min-height: max-content;
+}
+/* The results sit in the middle of a tall window (the footer stays at the bottom), and the
+   column scrolls when it doesn't fit. */
+#final {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#final::-webkit-scrollbar {
+  display: none;
+}
+#final > * {
+  flex-shrink: 0;
+}
+#final > .final-body {
+  flex-shrink: 1;
+}
+#final > .final-head {
+  margin-top: auto;
 }
 .final-list {
   flex: 0 1 300px;
@@ -2562,6 +2585,8 @@ a:focus-visible {
     display: none;
   }
   .final-body {
+    max-height: none;
+    min-height: 260px;
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
