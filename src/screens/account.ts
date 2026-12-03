@@ -400,7 +400,17 @@ async function showGoogle() {
     // Closing the popup isn't an error worth a message.
     error_callback: (e) => googleFailed(e.type === 'popup_closed' ? '' : 'Google sign-in didn’t open. Try your email'),
   });
+  el.googleBtn.classList.remove('is-loading');
+}
+
+// The button is there from the start (so nothing shifts when Google's script arrives) and wakes up
+// once the script is ready; the script loads in the background soon after the page does.
+if (ACCOUNTS && GOOGLE_ID) {
   el.googleOr.hidden = el.googleBtn.hidden = false;
+  el.googleBtn.classList.add('is-loading');
+  const early = () => void showGoogle();
+  if ('requestIdleCallback' in window) requestIdleCallback(early, { timeout: 4000 });
+  else setTimeout(early, 1500);
 }
 
 function googleFailed(text: string) {
@@ -410,7 +420,12 @@ function googleFailed(text: string) {
 }
 
 el.googleBtn.addEventListener('click', () => {
-  if (busy || !tokenClient) return;
+  if (busy) return;
+  if (!tokenClient) {
+    // Still loading (slow connection): try again in a moment rather than lose the tap.
+    void showGoogle();
+    return msg(el.emailError, 'Google is still loading. Tap again in a second');
+  }
   busy = true;
   msg(el.emailError, '');
   setBusy(el.googleBtn, true);

@@ -588,7 +588,8 @@ function signInFromResults(from: 'invite' | 'chip') {
       submission = null;
       inviteCard.hidden = ui.finalSignin.hidden = ui.finalRetry.hidden = true;
       invalidateBoards();
-      setStatus(`Saved to @${account.player.handle}`);
+      // The server only keeps games it can check; one it couldn't (too quick, too old) isn't on the account.
+      setStatus(account.lastClaimed ? `Saved to @${account.player.handle}` : `Signed in as @${account.player.handle} · this game couldn’t be saved`);
       void drawRecap();
     },
   });

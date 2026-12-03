@@ -2886,6 +2886,9 @@ a:focus-visible {
 .google-btn:hover {
   background: rgb(255 244 228 / 0.08);
 }
+.google-btn.is-loading {
+  opacity: 0.6;
+}
 .g-logo {
   width: 20px;
   height: 20px;

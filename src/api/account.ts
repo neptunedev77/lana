@@ -140,8 +140,12 @@ export const account = {
     return this.signedIn(await call<AuthReply>('/api/auth', { step: 'claim', ticket, handle, deviceId: myDeviceId(), from: this.origin }));
   },
 
+  /** How many guest games the last sign-in moved to the account. */
+  lastClaimed: 0,
+
   signedIn(r: AuthReply) {
     if (r.status === 'in') {
+      this.lastClaimed = r.claimed;
       this.set(r.player);
       invite.reset();
     }
