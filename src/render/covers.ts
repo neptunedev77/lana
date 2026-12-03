@@ -1,14 +1,14 @@
 /**
  * Cover loading with the stability rules of spec §8.4:
- * webp600 → jpg600 → remoteUrl → generated label. Decided before showing, never swapped.
+ * webp600 → jpg600 → remoteUrl → generated label. Decided before showing, never swapped mid-round.
  * The same resolved image is reused by the record label, result card, final list and recap.
  */
 import type { Song } from '../../shared/types.ts';
 
 export type CoverImage = HTMLImageElement | HTMLCanvasElement;
 
-const DECIDE_MS = 1500;
-const resolved = new Map<string, Promise<CoverImage>>();
+/** How long a cover may take when it is about to be shown, before the generated label stands in. */
+const DECIDE_MS = 6000;
 
 function loadImg(url: string, crossOrigin = false): Promise<HTMLImageElement> {
   const img = new Image();
@@ -82,30 +82,49 @@ function wrap(g: CanvasRenderingContext2D, text: string, max: number, font: stri
   return lines.slice(0, 3);
 }
 
-/** Resolve a cover once. Whatever is decided within 1.5s is kept for the whole game. */
-export function resolveCover(song: Song): Promise<CoverImage> {
-  let p = resolved.get(song.id);
+/**
+ * Loads an album's cover once (songs on the same album share it). Only a real failure gives the
+ * generated label for good; a slow network never locks it in, since the image keeps loading.
+ */
+const loading = new Map<string, Promise<CoverImage>>();
+function loadCover(song: Song): Promise<CoverImage> {
+  const key = song.albumKey || song.id;
+  let p = loading.get(key);
   if (!p) {
-    p = new Promise<CoverImage>((resolve) => {
-      let timer = 0;
-      // The 1.5s deadline only runs while the page is visible: background tabs don't decode.
-      const arm = () => {
-        if (document.hidden) return;
-        document.removeEventListener('visibilitychange', arm);
-        timer = window.setTimeout(() => resolve(generatedLabel(song)), DECIDE_MS);
-      };
-      document.addEventListener('visibilitychange', arm);
-      arm();
-      const done = (img: CoverImage) => {
-        clearTimeout(timer);
-        document.removeEventListener('visibilitychange', arm);
-        resolve(img);
-      };
-      chain(song).then(done, () => done(generatedLabel(song)));
-    });
-    resolved.set(song.id, p);
+    p = chain(song).catch(() => generatedLabel(song));
+    loading.set(key, p);
   }
   return p;
+}
+
+/**
+ * The cover to show. Waits for the real image (it's local and small), but never longer than
+ * DECIDE_MS while the page is visible: then the generated label stands in for this one call,
+ * and the next call gets the real image once it has arrived.
+ */
+export function resolveCover(song: Song): Promise<CoverImage> {
+  const real = loadCover(song);
+  return new Promise<CoverImage>((resolve) => {
+    let timer = 0;
+    // The deadline only runs while the page is visible: background tabs don't decode.
+    const arm = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', arm);
+      timer = window.setTimeout(() => resolve(generatedLabel(song)), DECIDE_MS);
+    };
+    document.addEventListener('visibilitychange', arm);
+    arm();
+    void real.then((img) => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', arm);
+      resolve(img);
+    });
+  });
+}
+
+/** Starts loading every album cover in the background (a few hundred KB, all local). */
+export function warmCovers(songs: Song[]) {
+  for (const s of songs) void loadCover(s);
 }
 
 /** Synchronous access once resolved (for the recap and lists). */

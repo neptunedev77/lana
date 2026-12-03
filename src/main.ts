@@ -24,11 +24,11 @@ import { bindFader, renderFader } from './input/fader.ts';
 import { FADER_RANGE_ST } from '../shared/difficulty.ts';
 import { bindKeyboard } from './input/keyboard.ts';
 import { Speed } from './input/speed.ts';
-import { type CoverImage, ensureCover, placeCover } from './render/covers.ts';
+import { type CoverImage, ensureCover, placeCover, warmCovers } from './render/covers.ts';
 import { recapBlob, renderRecap } from './render/recap.ts';
 import { Scene } from './render/scene.ts';
 import { Turntable } from './render/turntable.ts';
-import { HOME_SONG, local, SONG_BY_ID, store } from './state.ts';
+import { HOME_SONG, local, SONG_BY_ID, SONGS, store } from './state.ts';
 
 type Phase = 'home' | 'loading' | 'intro' | 'playing' | 'revealing' | 'result' | 'final' | 'profile';
 
@@ -175,7 +175,12 @@ if (!ACCOUNTS) {
   $('final-board').hidden = true;
 }
 // A game picked for one player can't be saved by another, so a new sign-in picks a fresh one.
-account.onChange(() => {
+// Only a change of account counts (a guest typing their name keeps the game already loading).
+let preparedFor = account.player?.handle ?? null;
+account.onChange((p) => {
+  const handle = p?.handle ?? null;
+  if (handle === preparedFor) return;
+  preparedFor = handle;
   if (phase === 'home' || phase === 'final') prepareNextGame();
 });
 
@@ -210,7 +215,7 @@ let nextGame: Promise<GameSpec> | null = null;
 function prepareNextGame() {
   nextGame = newGame(local.recentSongs).then((spec) => {
     spec.rounds.slice(0, 2).forEach((r) => prefetch(SONG_BY_ID.get(r.songId)!));
-    spec.rounds.forEach((r) => void ensureCover(SONG_BY_ID.get(r.songId)!));
+    warmCovers(spec.rounds.map((r) => SONG_BY_ID.get(r.songId)!));
     return spec;
   });
   nextGame.catch(() => (nextGame = null));
@@ -924,6 +929,8 @@ async function boot() {
   await Promise.race([Promise.all([fontsReady, coverReady]), new Promise((r) => setTimeout(r, 2000))]);
   requestAnimationFrame(() => document.documentElement.classList.add('ready'));
   prepareNextGame();
+  // Then every other album cover, quietly, once the first game's song has had a head start.
+  setTimeout(() => warmCovers(SONGS), 2500);
   // Confirm the cached player with the server, then send anything left from last time.
   void account.refresh().then(() => {
     if (phase === 'home') renderWho();
