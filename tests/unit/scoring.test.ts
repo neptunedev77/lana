@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accuracy, isPerfect, nextRank, points, rankTitle, speedDetail } from '../../shared/scoring.ts';
+import { accuracy, eraPosition, isPerfect, nextRank, points, rankTitle, speedDetail } from '../../shared/scoring.ts';
 
 describe('accuracy curve (spec §6.3)', () => {
   const table: [number, number][] = [
@@ -45,6 +45,12 @@ describe('accuracy curve (spec §6.3)', () => {
     expect(nextRank(4698)).toEqual({ title: 'Born to Die', points: 102 });
     expect(nextRank(0)).toEqual({ title: 'Pretty When You Cry', points: 2000 });
     expect(nextRank(4800)).toBeNull();
+  });
+  it('era position', () => {
+    expect(eraPosition(0)).toEqual({ index: 0, at: 0 });
+    expect(eraPosition(1000)).toEqual({ index: 0, at: 0.5 / 6 });
+    expect(eraPosition(4650)).toEqual({ index: 5, at: 5.5 / 6 });
+    expect(eraPosition(5000)).toEqual({ index: 6, at: 1 });
   });
 });
 

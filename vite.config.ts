@@ -59,8 +59,7 @@ export default defineConfig({
     target: 'es2022',
     assetsInlineLimit: 0,
     // The game, plus the owner-only stats page at /admin.
-    // eras.html: a preview-only page of era designs to pick from (removed once one is chosen).
-    rollupOptions: { input: { main: 'index.html', admin: 'admin.html', eras: 'eras.html' } },
+    rollupOptions: { input: { main: 'index.html', admin: 'admin.html' } },
   },
   server: { host: true },
 });

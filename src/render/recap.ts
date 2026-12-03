@@ -3,7 +3,7 @@
  * A page from a warm, dark journal: grain, candle glow, a thin brass frame. The game's letter
  * grade sits on the label of a record; below it the score, the rank and the five songs.
  */
-import { gameGrade, isPerfect, rankTitle, roundGrade } from '../../shared/scoring.ts';
+import { eraPosition, gameGrade, isPerfect, RANKS, rankTitle, roundGrade } from '../../shared/scoring.ts';
 import type { RoundResult, Song } from '../../shared/types.ts';
 import { Cat } from './cat.ts';
 import type { CoverImage } from './covers.ts';
@@ -105,20 +105,22 @@ export async function renderRecap(input: RecapInput): Promise<HTMLCanvasElement>
   g.fillStyle = MUTED;
   g.font = `italic 600 34px ${DISPLAY}`;
   g.fillText('out of 5000', W / 2, 1108);
-  // The title is an era earned by score: a small "your era" over it says so.
-  g.fillStyle = MUTED;
-  g.font = `italic 600 28px ${DISPLAY}`;
-  g.fillText('your era', W / 2, 1166);
+  // The era: seven stops on a brass line, lit up to where this score sits, then its name.
+  eraLine(g, total, 1160);
   const rank = rankTitle(total);
-  g.font = `700 50px ${DISPLAY}`;
-  const rw = Math.min(W - 200, g.measureText(rank).width + 110);
-  g.strokeStyle = 'rgba(232,176,98,0.55)';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.roundRect(W / 2 - rw / 2, 1184, rw, 80, 40);
-  g.stroke();
+  g.font = `italic 650 52px ${DISPLAY}`;
+  const rankW = g.measureText(rank).width;
+  g.font = `600 34px ${DISPLAY}`;
+  const eraW = g.measureText(' era').width;
+  const x0 = W / 2 - (rankW + eraW) / 2;
+  g.textAlign = 'left';
   g.fillStyle = CANDLE;
-  g.fillText(rank, W / 2, 1240, rw - 40);
+  g.font = `italic 650 52px ${DISPLAY}`;
+  g.fillText(rank, x0, 1248);
+  g.fillStyle = MUTED;
+  g.font = `600 34px ${DISPLAY}`;
+  g.fillText(' era', x0 + rankW, 1248);
+  g.textAlign = 'center';
   const perfects = results.filter((r) => isPerfect(r.finalRatio)).length;
   if (perfects > 0) {
     g.fillStyle = MUTED;
@@ -337,6 +339,43 @@ function glowAt(g: CanvasRenderingContext2D, x: number, y: number, r: number, a:
   gl.addColorStop(1, 'rgba(232,176,98,0)');
   g.fillStyle = gl;
   g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+/** The era line from the results page: a thin brass line, seven stops, the player's one glowing. */
+function eraLine(g: CanvasRenderingContext2D, total: number, y: number) {
+  const { index, at } = eraPosition(total);
+  const steps = RANKS.length - 1;
+  const x0 = 1080 / 2 - 300;
+  const w = 600;
+  g.fillStyle = 'rgba(196,154,94,0.25)';
+  g.beginPath();
+  g.roundRect(x0, y - 2, w, 4, 2);
+  g.fill();
+  const fill = g.createLinearGradient(x0, 0, x0 + w * at, 0);
+  fill.addColorStop(0, 'rgba(196,154,94,0.5)');
+  fill.addColorStop(1, CANDLE);
+  g.fillStyle = fill;
+  g.beginPath();
+  g.roundRect(x0, y - 2, Math.max(4, w * at), 4, 2);
+  g.fill();
+  for (let i = 0; i <= steps; i++) {
+    const x = x0 + (i / steps) * w;
+    const here = i === index;
+    g.beginPath();
+    g.arc(x, y, here ? 14 : 8, 0, Math.PI * 2);
+    if (here) {
+      g.shadowColor = 'rgba(232,176,98,0.8)';
+      g.shadowBlur = 24;
+    }
+    g.fillStyle = here ? CANDLE : i < index ? '#C49A5E' : '#3a2a2f';
+    g.fill();
+    g.shadowBlur = 0;
+    if (!here && i > index) {
+      g.strokeStyle = 'rgba(196,154,94,0.5)';
+      g.lineWidth = 2;
+      g.stroke();
+    }
+  }
 }
 
 function divider(g: CanvasRenderingContext2D, y: number) {

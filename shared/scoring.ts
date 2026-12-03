@@ -47,6 +47,20 @@ export function rankTitle(total: number): string {
   return RANKS.find(([min]) => total >= min)![1];
 }
 
+/**
+ * Where a score sits on the ladder of eras, 0 (Sad Girl) to 1 (Born to Die): whole steps for each
+ * era reached, plus how far it is through the current one toward the next.
+ */
+export function eraPosition(total: number): { index: number; at: number } {
+  const steps = RANKS.length - 1;
+  const i = RANKS.findIndex(([min]) => total >= min);
+  const index = steps - i; // 0 = the lowest era
+  if (i <= 0) return { index, at: 1 };
+  const [min] = RANKS[i];
+  const [top] = RANKS[i - 1];
+  return { index, at: (index + Math.min(1, Math.max(0, (total - min) / (top - min)))) / steps };
+}
+
 /** The era above this score and how many points it takes to reach it (null at the top). */
 export function nextRank(total: number): { title: string; points: number } | null {
   const i = RANKS.findIndex(([min]) => total >= min);

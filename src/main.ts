@@ -10,7 +10,7 @@ import '@fontsource/ibm-plex-mono/latin-700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 
-import { accuracy, nextRank, points, rankTitle, ROUND_SECONDS, ROUNDS, roundGrade, roundVerdict } from '../shared/scoring.ts';
+import { accuracy, eraPosition, nextRank, points, RANKS, rankTitle, ROUND_SECONDS, ROUNDS, roundGrade, roundVerdict } from '../shared/scoring.ts';
 import type { GameSpec, RoundResult, Song } from '../shared/types.ts';
 import { fetchCard, newGame, sendCard } from './api/client.ts';
 import { account, ApiError, invite, pending, pendingFrom, type PendingScore, placeOf, submitScore } from './api/account.ts';
@@ -76,6 +76,8 @@ const ui = {
   finalTotal: $('final-total'),
   finalRank: $('final-rank'),
   finalEra: $('final-era'),
+  finalTrack: $('final-track'),
+  finalFill: $('final-fill'),
   finalList: $('final-list'),
   finalStatus: $('final-status'),
   finalSignin: $<HTMLButtonElement>('final-signin'),
@@ -167,6 +169,24 @@ bindKeyboard(speed, () => lockIn());
 // knowing when to stop is still down to the ear.
 for (const [id, dir] of [['nudge-up', 1], ['nudge-down', -1]] as const) {
   $(id).addEventListener('click', () => speed.nudge(dir, NUDGE_ST));
+}
+
+// ───────────────────────── results: the era line
+/** Seven stops on a brass line, lit up to the player's era; the line fills toward the next one. */
+function drawEraLine(total: number) {
+  const { index, at } = eraPosition(total);
+  const steps = RANKS.length - 1;
+  ui.finalTrack.querySelectorAll('.era-stop').forEach((n) => n.remove());
+  for (let i = 0; i <= steps; i++) {
+    const stop = document.createElement('span');
+    stop.className = `era-stop${i <= index ? ' lit' : ''}${i === index ? ' here' : ''}`;
+    stop.style.left = `${(i / steps) * 100}%`;
+    ui.finalTrack.append(stop);
+  }
+  ui.finalFill.style.width = '0%';
+  requestAnimationFrame(() => requestAnimationFrame(() => (ui.finalFill.style.width = `${at * 100}%`)));
+  const next = nextRank(total);
+  ui.finalEra.textContent = next ? `${next.points} points to ${next.title}` : 'the highest era there is';
 }
 
 // ───────────────────────── home
@@ -472,9 +492,7 @@ async function showFinal() {
   localBest = isBest;
   prepareNextGame(); // for "Play again"
   ui.finalRank.textContent = rankTitle(total);
-  // The title is an era earned by score, so say so, and how far the next one is.
-  const next = nextRank(total);
-  ui.finalEra.textContent = next ? `${next.points} points to ${next.title}` : 'the highest one';
+  drawEraLine(total);
   countUp(1200, (t) => (ui.finalTotal.textContent = String(Math.round(total * t))));
   const token = game.spec.gameToken;
   submission = token ? pendingFrom(token, game.results) : null;
