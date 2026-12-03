@@ -1,14 +1,15 @@
 /**
- * GET /api/og?id=… → the 1200×630 link-preview image for a shared card: name, score, grade and the five rounds.
+ * The 1200×630 link-preview image for a shared card, served by GET /api/share?id=…&view=image:
+ * name, score, grade and the five rounds.
  * Simpler than the card itself, on purpose: it only has to read well as a small thumbnail.
  * A card never changes, so the image is cached at the edge for a year and drawn about once per share.
  */
 import { readFileSync } from 'node:fs';
 import { ImageResponse } from '@vercel/og';
-import { gameGrade, roundGrade } from '../shared/scoring.js';
-import { cardName, readCard } from './_lib/share.js';
+import { gameGrade, roundGrade } from '../../shared/scoring.js';
+import { cardName, readCard } from './share.js';
 
-const font = (f: string) => readFileSync(new URL(`./_lib/fonts/${f}`, import.meta.url));
+const font = (f: string) => readFileSync(new URL(`./fonts/${f}`, import.meta.url));
 let fonts: { name: string; data: Buffer; weight: 400 | 600; style: 'normal' | 'italic' }[] | null = null;
 const loadFonts = () =>
   (fonts ??= [
@@ -34,7 +35,7 @@ function chip(grade: string) {
   return h('div', { width: 92, height: 92, borderRadius: 26, background: bg, color: fg, alignItems: 'center', justifyContent: 'center', fontFamily: 'Fraunces', fontSize: 40 }, grade);
 }
 
-export async function GET(req: Request): Promise<Response> {
+export async function cardImage(req: Request): Promise<Response> {
   const card = await readCard(new URL(req.url).searchParams.get('id') ?? '');
   if (!card) return Response.redirect(new URL('/og.png', req.url), 302);
   const grade = gameGrade(card.total);

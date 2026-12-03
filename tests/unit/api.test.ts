@@ -12,7 +12,6 @@ import { GET as leaderboard } from '../../api/leaderboard.ts';
 import { GET as profile } from '../../api/profile.ts';
 import { POST as trackApi } from '../../api/track.ts';
 import { GET as getShare, POST as postShare } from '../../api/share.ts';
-import { GET as cardPage } from '../../api/card.ts';
 import { redis } from '../../api/_lib/redis.ts';
 import { day, gamesKey, visitorsKey } from '../../api/_lib/stats.ts';
 import { points, semitonesToRatio } from '../../shared/scoring.ts';
@@ -435,10 +434,10 @@ describe('shared cards', () => {
   it('gives link previews the name and score', async () => {
     const { spec, results } = await guestGame();
     await postShare(req('share', { gameToken: spec.gameToken, results, player: { kind: 'guest', name: "Ana's" } }));
-    const html = await (await cardPage(req(`card?id=${spec.shareId}`))).text();
+    const html = await (await getShare(req(`share?id=${spec.shareId}&view=page`))).text();
     expect(html).toContain(`<meta property="og:title" content="Ana&#39;s scored ${5 * points(semitonesToRatio(0.3))} on lana" />`);
-    expect(html).toContain(`/api/og?id=${spec.shareId}`);
-    const missing = await cardPage(req('card?id=AAAAAAAAAAAA'));
+    expect(html).toContain(`/api/share?id=${spec.shareId}&#38;view=image`);
+    const missing = await getShare(req('share?id=AAAAAAAAAAAA&view=page'));
     expect(await missing.text()).toContain('/og.png');
     expect(missing.headers.get('cache-control')).toBe('no-store');
   });

@@ -3,6 +3,9 @@
  *  POST /api/share {gameToken, results, songIds, player} → {id}: keeps this game's card so /r/<id> can show it.
  *       The id is fixed by the game (the client already has it), so the link can be shared while this is sent.
  *  GET  /api/share?id=… → the card {player, total, at, rounds}, or 404.
+ *  GET  /api/share?id=…&view=page  → the small page link previews read (see _lib/card-page.ts).
+ *  GET  /api/share?id=…&view=image → the link-preview image (see _lib/og-image.ts).
+ * One function for all three: the Hobby plan allows 12 per deployment.
  */
 import { validateGuestName } from '../shared/names.js';
 import { points } from '../shared/scoring.js';
@@ -53,6 +56,10 @@ export async function POST(req: Request): Promise<Response> {
 }
 
 export async function GET(req: Request): Promise<Response> {
+  const view = new URL(req.url).searchParams.get('view');
+  // Loaded only when asked for: the image renderer is heavy, the card data is not.
+  if (view === 'page') return (await import('./_lib/card-page.js')).cardPage(req);
+  if (view === 'image') return (await import('./_lib/og-image.js')).cardImage(req);
   const card = await readCard(new URL(req.url).searchParams.get('id') ?? '');
   if (!card) return fail(404, 'card', 'This card isn’t here any more', { 'cache-control': 'no-store' });
   return json(card, 200, { 'cache-control': 'public, max-age=300, s-maxage=86400' });

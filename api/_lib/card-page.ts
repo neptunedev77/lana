@@ -1,12 +1,12 @@
 /**
- * GET /api/card?id=… → a tiny page for link previews (WhatsApp, Discord, iMessage, X…).
- * vercel.json sends /r/<id> here only for those bots; people get the game, which shows the card itself.
+ * A tiny page for link previews (WhatsApp, Discord, iMessage, X…), served by GET /api/share?id=…&view=page.
+ * vercel.json sends /r/<id> there only for those bots; people get the game, which shows the card itself.
  */
-import { cardName, isShareId, readCard } from './_lib/share.js';
+import { cardName, isShareId, readCard } from './share.js';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export async function GET(req: Request): Promise<Response> {
+export async function cardPage(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const id = url.searchParams.get('id') ?? '';
   const site = url.origin;
@@ -15,7 +15,7 @@ export async function GET(req: Request): Promise<Response> {
   const description = card
     ? 'Five Lana Del Rey songs, playing at the wrong speed. Fix them by ear: can you beat it?'
     : 'The record is playing at the wrong speed. Five Lana Del Rey songs, one fader: how close can you get?';
-  const image = card ? `${site}/api/og?id=${id}` : `${site}/og.png`;
+  const image = card ? `${site}/api/share?id=${id}&view=image` : `${site}/og.png`;
   const page = card ? `${site}/r/${id}` : `${site}/`;
   const html = `<!doctype html>
 <html lang="en"><head>

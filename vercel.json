@@ -10,12 +10,12 @@
     {
       "source": "/r/:id",
       "has": [{ "type": "header", "key": "user-agent", "value": ".*(?:facebookexternalhit|Facebot|meta-externalagent|Twitterbot|WhatsApp|Discordbot|TelegramBot|Slackbot|LinkedInBot|Applebot|Googlebot|bingbot|redditbot|Pinterest|Snapchat|SkypeUriPreview|Embedly|Iframely|vkShare|Bluesky|Mastodon).*" }],
-      "destination": "/api/card?id=:id"
+      "destination": "/api/share?id=:id&view=page"
     },
     { "source": "/r/:id", "destination": "/index.html" }
   ],
   "functions": {
-    "api/og.ts": { "includeFiles": "api/_lib/fonts/**" }
+    "api/share.ts": { "includeFiles": "api/_lib/fonts/**" }
   },
   "headers": [
     {
