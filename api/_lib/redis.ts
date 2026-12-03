@@ -240,7 +240,7 @@ export function redis(): Store {
   if (store) return store;
   const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
-  if (url && token) store = new UpstashStore(url, token);
+  if (url && token) store = withPrefix(new UpstashStore(url, token), process.env.LANA_REDIS_PREFIX);
   else if (process.env.VERCEL) throw new Error('Upstash Redis is not configured');
   else {
     // Local dev only: data lives until the dev server restarts (kept on globalThis so module reloads keep it).
@@ -251,6 +251,22 @@ export function redis(): Store {
     store = g.__lanaMemoryStore = fresh;
   }
   return store;
+}
+
+/**
+ * Every key under a prefix (e.g. "preview:"), so test deploys can share the one free database
+ * without touching the live game's data: production reads "lana:…", a preview "preview:lana:…".
+ */
+export function withPrefix(s: Store, prefix: string | undefined): Store {
+  if (!prefix) return s;
+  return new Proxy(s, {
+    get(target, prop, receiver) {
+      const v = Reflect.get(target, prop, receiver) as unknown;
+      if (typeof v !== 'function') return v;
+      // Every Store method takes the key first.
+      return (key: string, ...rest: unknown[]) => (v as (...a: unknown[]) => unknown).call(target, `${prefix}${key}`, ...rest);
+    },
+  });
 }
 
 /** Tests swap in a fresh store. */

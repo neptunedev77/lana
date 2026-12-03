@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryStore, setStore } from '../../api/_lib/redis.ts';
+import { MemoryStore, setStore, withPrefix } from '../../api/_lib/redis.ts';
 import { cleanHandle, validateEmail, validateGuestName, validateHandle } from '../../shared/names.ts';
 import { signGame, verifyGame } from '../../api/_lib/token.ts';
 import { GET as checkHandle } from '../../api/handle.ts';
@@ -80,6 +80,19 @@ describe('names, handles and emails', () => {
   it('validates emails', () => {
     expect(validateEmail('  Ana@Mail.COM ')).toEqual({ ok: true, value: 'ana@mail.com' });
     for (const bad of ['', 'ana', 'ana@', 'ana@mail', '@mail.com', 'a b@mail.com']) expect(validateEmail(bad).ok).toBe(false);
+  });
+});
+
+describe('redis prefix', () => {
+  it('keeps a preview deploy’s keys apart from the live ones', async () => {
+    const base = new MemoryStore();
+    const preview = withPrefix(base, 'preview:');
+    await preview.set('lana:x', '1');
+    await preview.hset('lana:h', { a: '2' });
+    expect(await base.get('lana:x')).toBeNull();
+    expect(await base.get('preview:lana:x')).toBe('1');
+    expect(await preview.get('lana:x')).toBe('1');
+    expect(await preview.hgetall('lana:h')).toEqual({ a: '2' });
   });
 });
 
