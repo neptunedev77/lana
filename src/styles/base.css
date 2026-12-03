@@ -3236,3 +3236,49 @@ a:focus-visible {
 .btn.danger:hover {
   background: #93293f;
 }
+
+/* Leaderboard: a small chip with a gold trophy, so it reads as a place to go, not a footnote. */
+.board-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  margin: 2px 4px;
+  padding: 0 15px 0 12px;
+  border: 1px solid rgb(232 176 98 / 0.3);
+  border-radius: var(--pill);
+  background: rgb(255 244 228 / 0.05);
+  color: var(--text);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--spring),
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.board-chip svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: var(--candle);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.board-chip:hover {
+  background: rgb(232 176 98 / 0.12);
+  border-color: rgb(232 176 98 / 0.55);
+}
+.board-chip:active {
+  transform: scale(0.96);
+}
+.board-chip:focus-visible {
+  outline: 2px solid var(--candle);
+  outline-offset: 3px;
+}
+.board-chip[hidden] {
+  display: none;
+}
+.home-links {
+  gap: 6px;
+}
