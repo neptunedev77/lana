@@ -528,6 +528,13 @@ function linkButton(text: string, onClick: () => void) {
   return b;
 }
 
+/** Signing out is one tap away on home, so it asks first, right there in the same line. */
+function askSignOut(handle: string) {
+  const yes = linkButton('Yes, sign out', () => void account.logout());
+  el.who.replaceChildren('Sign out of ', at(handle), '? ', yes, ' · ', linkButton('Cancel', () => renderWho()));
+  yes.focus();
+}
+
 export function renderWho() {
   const who = account.who;
   el.who.replaceChildren();
@@ -540,7 +547,7 @@ export function renderWho() {
     if (ACCOUNTS) el.who.append('Have an account? ', login());
     return;
   }
-  if (who.kind === 'account') el.who.append('Playing as ', at(who.handle), ' · ', linkButton('Sign out', () => void account.logout()));
+  if (who.kind === 'account') el.who.append('Playing as ', at(who.handle), ' · ', linkButton('Sign out', () => askSignOut(who.handle)));
   else {
     const b = document.createElement('b');
     b.textContent = who.name;
