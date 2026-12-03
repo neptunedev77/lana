@@ -1239,6 +1239,19 @@ a:focus-visible {
   margin-left: 4px;
   text-shadow: none;
 }
+/* A soft shadow behind the score and era line, so the moon and window don't wash them out. */
+.final-head {
+  position: relative;
+  isolation: isolate;
+}
+.final-head::before {
+  content: '';
+  position: absolute;
+  inset: -10px -40px -6px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(16 10 13 / 0.55), rgb(16 10 13 / 0.3) 60%, transparent);
+  pointer-events: none;
+}
 .era-line {
   width: min(300px, 82%);
   margin: 16px auto 0;
