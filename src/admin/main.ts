@@ -732,14 +732,32 @@ function renderPlayers() {
     const detail = el('tr', 'detail');
     const td = el('td');
     td.colSpan = 9;
+    // One line per game (its five rounds as small chips); tap a line for the song names.
     const list2 = el('div', 'p-games');
+    const SHOWN = 5;
     p.games.forEach((g, i) => {
-      const box = el('div', 'p-game');
-      const head = el('div', 'p-game-head');
-      head.append(el('span', 'strong', `Game ${p.games.length - i}`), el('span', 'sub', when(g.at)), el('span', 'p-score', fmt(g.total)));
-      box.append(head, roundsList(g));
+      const box = el('details', 'p-game');
+      if (i >= SHOWN) box.hidden = true;
+      const line = el('summary', 'p-line');
+      const chips = el('span', 'p-chips');
+      for (const r of g.rounds) {
+        const c = el('span', `chip${r.pct >= 98 ? ' hit' : r.pct < 80 ? ' low' : ''}`, `${Math.round(r.pct)}`);
+        c.title = `${songTitle(r.songId)}: ${r.pct.toFixed(1)}%`;
+        chips.append(c);
+      }
+      line.append(el('span', 'p-n', `Game ${p.games.length - i}`), el('span', 'sub nowrap', when(g.at)), chips, el('span', 'p-score', fmt(g.total)));
+      box.append(line, roundsList(g));
       list2.append(box);
     });
+    if (p.games.length > SHOWN) {
+      const more = el('button', 'more', `Show all ${p.games.length} games`);
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        list2.querySelectorAll<HTMLElement>('.p-game[hidden]').forEach((x) => (x.hidden = false));
+        more.remove();
+      });
+      list2.append(more);
+    }
     const devices = [...new Set(p.games.map((g) => g.deviceId))];
     td.append(list2, el('p', 'sub mono', `device ${devices.join(', ')}`));
     detail.append(td);
