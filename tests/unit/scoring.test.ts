@@ -3,7 +3,7 @@ import { accuracy, isPerfect, points, rankTitle, speedDetail } from '../../share
 
 describe('accuracy curve (spec §6.3)', () => {
   const table: [number, number][] = [
-    [1.005, 99.0],
+    [1.005, 100], // inside the Perfect zone
     [1.01, 97.5],
     [1.02, 93.9],
     [1.03, 90.0],
@@ -21,6 +21,10 @@ describe('accuracy curve (spec §6.3)', () => {
   });
   it('points are pct × 10, max 1000', () => {
     expect(points(1)).toBe(1000);
+    // Inside the Perfect zone is a full score, from either side; just outside it is not.
+    expect(points(2 ** (0.09 / 12))).toBe(1000);
+    expect(points(2 ** (-0.09 / 12))).toBe(1000);
+    expect(points(2 ** (0.11 / 12))).toBeLessThan(1000);
     expect(points(1.03)).toBe(900);
   });
   it('perfect under 0.1 st', () => {

@@ -289,7 +289,7 @@ const ago = (t: number) => {
   return when(t);
 };
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
-const way = (st: number) => (Math.abs(st) < 0.05 ? 'spot on' : st > 0 ? `${st.toFixed(2)} st fast` : `${(-st).toFixed(2)} st slow`);
+const way = (st: number) => (Math.abs(st) < 0.1 ? 'spot on' : st > 0 ? `${st.toFixed(2)} st fast` : `${(-st).toFixed(2)} st slow`);
 
 /** The five rounds of one game, as a list. */
 function roundsList(g: Game) {

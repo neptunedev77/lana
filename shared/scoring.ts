@@ -11,10 +11,14 @@ export const semitonesToRatio = (st: number) => 2 ** (st / 12);
 /** Error in semitones (absolute). */
 export const errorSemitones = (finalRatio: number) => Math.abs(ratioToSemitones(finalRatio));
 
-/** Accuracy percentage in [0, 100]. */
+/**
+ * Accuracy percentage in [0, 100]. Anything inside the Perfect zone counts as a full 100%:
+ * a fader dragged by hand can't land on the exact speed, and "Perfect · 99.7%" read like a near miss.
+ */
 export function accuracy(finalRatio: number): number {
   if (!(finalRatio > 0) || !Number.isFinite(finalRatio)) return 0;
   const e = errorSemitones(finalRatio);
+  if (e < PERFECT_ST) return 100;
   return 100 / (1 + (e / 2.61) ** 1.35);
 }
 
