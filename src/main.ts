@@ -126,7 +126,7 @@ let gameSeq = 0; // invalidates async work of an abandoned game
 const tweens = new Set<(now: number) => boolean>();
 
 const ALLOWED: Record<Phase, Phase[]> = {
-  home: ['loading', 'profile'],
+  home: ['loading', 'profile', 'final'], // final: the results again after a refresh
   loading: ['intro', 'home'],
   intro: ['playing', 'home'],
   playing: ['revealing', 'home'],
@@ -264,6 +264,7 @@ async function startGame() {
   if (phase !== 'home' && phase !== 'final' && phase !== 'profile') return;
   engine.unlock(); // inside the tap (spec §7.1)
   if (!go('loading')) return;
+  lastFinal.clear();
   track('play');
   funnel.heard = funnel.touched = false;
   const seq = ++gameSeq;
@@ -487,21 +488,14 @@ ui.next.addEventListener('click', () => {
 async function showFinal() {
   const game = store.game!;
   if (!go('final')) return;
-  table.cat.setMood('idle');
   const isBest = local.recordGame(game.results, total);
   localBest = isBest;
-  prepareNextGame(); // for "Play again"
-  ui.finalRank.textContent = rankTitle(total);
-  drawEraLine(total);
-  countUp(1200, (t) => (ui.finalTotal.textContent = String(Math.round(total * t))));
   const token = game.spec.gameToken;
   submission = token ? pendingFrom(token, game.results) : null;
   if (token) trackGame(token, game.results, account.who);
-  // Share sends a link to this card (/r/<id>); a game made offline has none.
-  ui.share.hidden = !(token && game.spec.shareId);
-  ui.share.textContent = 'Share link';
   ui.finalSignin.hidden = ui.finalRetry.hidden = true;
   inviteCard.hidden = true;
+  lastFinal.save({ spec: game.spec, results: game.results, total, best: isBest, status: '', at: Date.now() });
   if (!ACCOUNTS) setStatus('Leaderboard coming soon');
   else if (!token) setStatus('Played offline – not on the leaderboard');
   else if (!account.player) {
@@ -510,6 +504,20 @@ async function showFinal() {
     if (invite.countGame()) void showInvite(total, gameSeq);
     else ui.finalSignin.hidden = false;
   } else void sendScore();
+  await renderFinal();
+}
+
+/** The results screen for store.game: era, songs, recap. Shared by a finished game and a refresh. */
+async function renderFinal() {
+  const game = store.game!;
+  table.cat.setMood('idle');
+  prepareNextGame(); // for "Play again"
+  ui.finalRank.textContent = rankTitle(total);
+  drawEraLine(total);
+  countUp(1200, (t) => (ui.finalTotal.textContent = String(Math.round(total * t))));
+  // Share sends a link to this card (/r/<id>); a game made offline has none.
+  ui.share.hidden = !(game.spec.gameToken && game.spec.shareId);
+  ui.share.textContent = 'Share link';
   // Per-round list (built once per game; the list is the only dynamic DOM here).
   ui.finalList.replaceChildren(
     ...game.results.map((r, i) => {
@@ -586,6 +594,69 @@ let recapSeq = 0;
 
 function setStatus(text: string) {
   ui.finalStatus.textContent = localBest && !/best/i.test(text) ? `A new personal best · ${text}` : text;
+  lastFinal.update({ status: text });
+}
+
+/**
+ * The last results, kept for this tab so a refresh lands back on them instead of home.
+ * Only what's needed to draw the screen again: the game is already counted, tracked and sent.
+ */
+interface LastFinal {
+  spec: GameSpec;
+  results: RoundResult[];
+  total: number;
+  best: boolean;
+  status: string;
+  at: number;
+}
+const lastFinal = {
+  KEY: 'lana.lastFinal',
+  MAX_AGE: 60 * 60 * 1000,
+  save(v: LastFinal) {
+    try {
+      sessionStorage.setItem(this.KEY, JSON.stringify(v));
+    } catch {
+      /* private mode */
+    }
+  },
+  update(patch: Partial<LastFinal>) {
+    const v = this.get();
+    if (v && phase === 'final') this.save({ ...v, ...patch });
+  },
+  get(): LastFinal | null {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(this.KEY) ?? 'null') as LastFinal | null;
+      return v && Date.now() - v.at < this.MAX_AGE ? v : null;
+    } catch {
+      return null;
+    }
+  },
+  clear() {
+    try {
+      sessionStorage.removeItem(this.KEY);
+    } catch {
+      /* private mode */
+    }
+  },
+};
+
+/** After a refresh on the results: the same screen again, with the status it had. */
+async function restoreFinal(v: LastFinal): Promise<boolean> {
+  const songs = v.spec.rounds.map((r) => SONG_BY_ID.get(r.songId));
+  if (songs.length !== ROUNDS || songs.some((s) => !s) || v.results.length !== ROUNDS) return false;
+  store.game = { spec: v.spec, songs: songs as Song[], results: v.results, round: ROUNDS - 1 };
+  total = v.total;
+  localBest = v.best;
+  submission = null;
+  covers = await Promise.all((songs as Song[]).map((s) => ensureCover(s)));
+  if (phase !== 'home' || !go('final')) return false;
+  inviteCard.hidden = ui.finalRetry.hidden = true;
+  // A guest can still save it: signing in moves this device's guest games, this one included.
+  ui.finalSignin.hidden = !(ACCOUNTS && v.spec.gameToken && !account.player);
+  // Refreshed mid-save: that request is gone, and a score that didn't make it goes out with the pending ones.
+  setStatus(v.status.startsWith('Saving') ? '' : v.status);
+  await renderFinal();
+  return true;
 }
 const ordinal = (n: number | null) => (n === null ? '–' : `#${n}`);
 
@@ -837,6 +908,7 @@ ui.again.addEventListener('click', () => {
 });
 function goHome() {
   if (go('home')) {
+    lastFinal.clear();
     table.setLabel(homeCover);
     table.visualRatio = 1;
     renderHome();
@@ -1113,6 +1185,9 @@ async function boot() {
   else if (landing) history.replaceState(null, '', '/'); // profiles aren't live yet
   const cardId = CARD_PATH.exec(location.pathname)?.[1];
   if (cardId) void openSharedCard(cardId);
+  // Refreshed on the results: back to them (not on a profile or someone's card).
+  const last = !landing && !cardId ? lastFinal.get() : null;
+  if (last) void restoreFinal(last).then((ok) => ok || lastFinal.clear());
   const fontsReady = Promise.all([
     document.fonts.load("700 40px 'Fraunces Variable'"),
     document.fonts.load('600 16px Literata'),
