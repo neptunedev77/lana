@@ -9,11 +9,25 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <main class="wrap">
-      <header class="top" id="top" hidden>
-        <div class="top-row">
-          <h1>lana <span>stats</span></h1>
-          <div class="controls" id="controls" hidden>
+    <div class="shell" id="shell" hidden>
+      <aside class="side">
+        <p class="brand">lana <span>stats</span></p>
+        <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+          <button type="button" role="tab" data-tab="overview" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg><span>Overview</span></button>
+          <button type="button" role="tab" data-tab="players" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5" /></svg><span>Players</span><span class="count" id="n-players"></span></button>
+          <button type="button" role="tab" data-tab="games" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2" /></svg><span>Games</span><span class="count" id="n-games"></span></button>
+          <button type="button" role="tab" data-tab="songs" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15.5" r="2.5" /></svg><span>Songs</span><span class="count" id="n-songs"></span></button>
+        </nav>
+        <button type="button" class="side-out" id="signout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 16l-4-4 4-4" /><path d="M6 12h10" /></svg><span>Sign out</span></button>
+      </aside>
+
+      <main class="main">
+        <header class="head">
+          <div>
+            <h1 id="title">Overview</h1>
+            <p class="note" id="status" role="status"></p>
+          </div>
+          <div class="controls">
             <div class="seg" role="group" aria-label="Range">
               <button type="button" data-range="today" aria-pressed="true">Today</button>
               <button type="button" data-range="yesterday" aria-pressed="false">Yesterday</button>
@@ -21,85 +35,80 @@
               <button type="button" data-range="30" aria-pressed="false">30 days</button>
             </div>
             <button type="button" class="ghost icon" id="refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></svg></button>
-            <button type="button" class="ghost icon" id="signout" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 16l-4-4 4-4" /><path d="M6 12h10" /></svg></button>
           </div>
-        </div>
-        <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
-          <button type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
-          <button type="button" role="tab" data-tab="players" aria-selected="false">Players <span class="count" id="n-players"></span></button>
-          <button type="button" role="tab" data-tab="games" aria-selected="false">Games <span class="count" id="n-games"></span></button>
-          <button type="button" role="tab" data-tab="songs" aria-selected="false">Songs <span class="count" id="n-songs"></span></button>
-        </nav>
-      </header>
+        </header>
 
-      <form class="gate" id="gate" hidden>
-        <p class="gate-brand" aria-hidden="true">lana</p>
-        <div class="gate-card">
-          <span class="gate-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg></span>
-          <h2>Private</h2>
-          <p class="sub">Sign in to continue.</p>
-          <input type="text" name="username" autocomplete="username" value="lana-admin" hidden />
-          <label class="pw" id="pw-field">
-            <input id="key" name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required />
-            <button type="button" class="pw-eye" id="pw-eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></svg></button>
-          </label>
-          <button type="submit" class="gate-go" id="gate-go">Sign in</button>
-          <p class="err" id="gate-err" role="alert"></p>
-        </div>
-        <p class="gate-foot">Stays signed in on this device for 90 days.</p>
-      </form>
 
-      <p class="note" id="status" role="status"></p>
-
-      <section id="dash" hidden>
+        <section id="dash">
         <div class="panel" id="panel-overview" role="tabpanel">
-          <div class="tiles" id="tiles"></div>
+          <div class="kpis" id="kpis"></div>
 
-          <div class="grid">
-            <article class="card wide">
+          <div class="ov">
+            <article class="card span-8">
               <div class="card-head">
                 <div>
                   <h2>Activity</h2>
                   <p class="sub" id="activity-sub"></p>
                 </div>
+                <div class="legend" id="activity-legend"></div>
               </div>
-              <div class="cols" id="activity"></div>
+              <div class="chart" id="activity"></div>
             </article>
-            <article class="card">
-              <h2>Where people stop</h2>
-              <p class="sub">Quit from the pause menu or closed the page, by round</p>
-              <div class="bars" id="drop"></div>
-            </article>
-            <article class="card">
-              <h2>Scores</h2>
-              <p class="sub">Finished games by score</p>
-              <div class="bars" id="scores"></div>
-            </article>
-            <article class="card">
-              <h2>Where they came from</h2>
-              <p class="sub">Visits by source</p>
-              <div class="bars" id="sources"></div>
-            </article>
-            <article class="card">
-              <h2>Countries</h2>
-              <p class="sub">Visits</p>
-              <div class="bars" id="countries"></div>
-              <button type="button" class="more" id="countries-more" hidden></button>
-            </article>
-            <article class="card">
-              <h2>Devices</h2>
-              <p class="sub">Visits</p>
-              <div class="bars" id="devices"></div>
-            </article>
-            <article class="card">
+
+            <article class="card span-4">
               <div class="card-head">
                 <div>
-                  <h2>Top players</h2>
-                  <p class="sub">Best score in this range</p>
+                  <h2>Completion</h2>
+                  <p class="sub">Games started that reached the end</p>
                 </div>
-                <button type="button" class="link" data-go="players">All players →</button>
+              </div>
+              <div class="ring-wrap" id="completion"></div>
+            </article>
+
+            <article class="card span-4">
+              <div class="card-head">
+                <h2>Top players</h2>
+                <button type="button" class="link" data-go="players">See all</button>
               </div>
               <ol class="mini" id="top-players"></ol>
+            </article>
+
+            <article class="card span-4">
+              <div class="card-head">
+                <h2>Countries</h2>
+                <button type="button" class="link" id="countries-more" hidden></button>
+              </div>
+              <div class="bars" id="countries"></div>
+            </article>
+
+            <article class="card span-4">
+              <div class="card-head">
+                <h2>Audience</h2>
+              </div>
+              <p class="mini-h">Devices</p>
+              <div class="split" id="devices"></div>
+              <p class="mini-h">Top sources</p>
+              <div class="bars" id="sources"></div>
+            </article>
+
+            <article class="card span-6">
+              <div class="card-head">
+                <div>
+                  <h2>Where people stop</h2>
+                  <p class="sub">Left mid-game, by round</p>
+                </div>
+              </div>
+              <div class="bars" id="drop"></div>
+            </article>
+
+            <article class="card span-6">
+              <div class="card-head">
+                <div>
+                  <h2>Scores</h2>
+                  <p class="sub">Finished games by score</p>
+                </div>
+              </div>
+              <div class="bars" id="scores"></div>
             </article>
           </div>
         </div>
@@ -194,7 +203,27 @@
             <button type="button" class="more" id="songs-more" hidden></button>
           </article>
         </div>
-      </section>
+        </section>
+      </main>
+    </div>
+
+    <main class="gate-page">
+      <form class="gate" id="gate" hidden>
+        <p class="gate-brand" aria-hidden="true">lana</p>
+        <div class="gate-card">
+          <span class="gate-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg></span>
+          <h2>Private</h2>
+          <p class="sub">Sign in to continue.</p>
+          <input type="text" name="username" autocomplete="username" value="lana-admin" hidden />
+          <label class="pw" id="pw-field">
+            <input id="key" name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required />
+            <button type="button" class="pw-eye" id="pw-eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></svg></button>
+          </label>
+          <button type="submit" class="gate-go" id="gate-go">Sign in</button>
+          <p class="err" id="gate-err" role="alert"></p>
+        </div>
+        <p class="gate-foot">Stays signed in on this device for 90 days.</p>
+      </form>
     </main>
     <script type="module" src="/src/admin/main.ts"></script>
   </body>

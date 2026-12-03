@@ -58,6 +58,8 @@ const TABS: Tab[] = ['overview', 'players', 'games', 'songs'];
 let range: Range = 'today';
 let tab: Tab = TABS.includes(location.hash.slice(1) as Tab) ? (location.hash.slice(1) as Tab) : 'overview';
 let days: Day[] = [];
+/** The same length of time just before, to compare with (empty when the API doesn't go back that far). */
+let prevDays: Day[] = [];
 
 // ───────────────────────── signing in (an HttpOnly cookie the server sets; nothing kept in JS)
 
@@ -65,7 +67,9 @@ let loading = false;
 async function load(quiet = false) {
   if (loading) return;
   loading = true;
-  const want = range === 'today' ? 1 : range === 'yesterday' ? 2 : Number(range);
+  const span = range === 'today' || range === 'yesterday' ? 1 : Number(range);
+  const offset = range === 'yesterday' ? 1 : 0;
+  const want = Math.min(60, offset + span * 2);
   if (!quiet) $('status').textContent = 'Loading…';
   $('refresh').classList.add('spin');
   try {
@@ -74,13 +78,18 @@ async function load(quiet = false) {
     if (res.status === 404) return showGate('', true);
     if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? `Error ${res.status}`);
     const data = (await res.json()) as { days: Day[] };
-    days = range === 'yesterday' ? data.days.slice(1, 2) : data.days;
-    $('status').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · refreshes every minute · days are UTC, times are yours`;
+    days = data.days.slice(offset, offset + span);
+    const before = data.days.slice(offset + span, offset + span * 2);
+    prevDays = before.length === span ? before : [];
+    $('status').textContent = `${rangeLabel()} · updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    $('status').title = 'Refreshes every minute. Days are UTC; times are your own.';
     $('gate').hidden = true;
-    $('top').hidden = $('controls').hidden = $('dash').hidden = false;
+    $('shell').hidden = false;
     render();
   } catch (e) {
-    $('status').textContent = `Couldn’t load: ${(e as Error).message}`;
+    const msg = `Couldn’t load: ${(e as Error).message}`;
+    if ($('shell').hidden) showGate(msg);
+    else $('status').textContent = msg;
   } finally {
     loading = false;
     $('refresh').classList.remove('spin');
@@ -88,9 +97,8 @@ async function load(quiet = false) {
 }
 
 function showGate(error = '', unavailable = false) {
-  $('top').hidden = $('controls').hidden = $('dash').hidden = true;
+  $('shell').hidden = true;
   $('gate').hidden = false;
-  $('status').textContent = '';
   $('gate-err').textContent = unavailable ? 'This page isn’t available.' : error;
   $<HTMLInputElement>('key').disabled = $<HTMLButtonElement>('gate-go').disabled = unavailable;
   if (!unavailable) $<HTMLInputElement>('key').focus();
@@ -157,10 +165,10 @@ document.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((b) =>
 );
 // Quietly keeps itself current while the page is open and in view.
 setInterval(() => {
-  if (!document.hidden && !$('dash').hidden) void load(true);
+  if (!document.hidden && !$('shell').hidden) void load(true);
 }, 60_000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !$('dash').hidden) void load(true);
+  if (!document.hidden && !$('shell').hidden) void load(true);
 });
 
 // ───────────────────────── tabs
@@ -174,6 +182,7 @@ function showTab(t: Tab, focus = false) {
     if (on && focus) b.focus();
   });
   for (const x of TABS) $(`panel-${x}`).hidden = x !== t;
+  $('title').textContent = t.charAt(0).toUpperCase() + t.slice(1);
   history.replaceState(null, '', t === 'overview' ? location.pathname : `#${t}`);
 }
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab as Tab)));
@@ -199,13 +208,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 }
 
-function tile(label: string, value: string, note = '') {
-  const t = el('div', 'tile');
-  t.append(el('span', 'tile-label', label), el('span', 'tile-value', value));
-  if (note) t.append(el('span', 'tile-note', note));
-  return t;
-}
-
 /** A horizontal bar list: one measure, one hue, the value written beside each bar. */
 function bars(target: HTMLElement, rows: [string, number][], empty = 'Nothing yet') {
   target.replaceChildren();
@@ -222,22 +224,6 @@ function bars(target: HTMLElement, rows: [string, number][], empty = 'Nothing ye
     track.append(fill);
     row.append(el('span', 'bar-label', label), track, el('span', 'bar-value', fmt(n)));
     target.append(row);
-  }
-}
-
-/** Vertical columns (activity over time), the count on hover and above the tallest. */
-function columns(target: HTMLElement, rows: [string, number, string][]) {
-  target.replaceChildren();
-  const max = Math.max(1, ...rows.map((r) => r[1]));
-  target.style.setProperty('--n', String(rows.length));
-  for (const [label, n, tip] of rows) {
-    const c = el('div', 'col');
-    c.title = tip;
-    const bar = el('div', 'col-bar');
-    bar.style.height = n ? `max(3px, ${(n / max) * 100}%)` : '0';
-    if (n === max && n > 0) bar.dataset.v = fmt(n);
-    c.append(bar, el('span', 'col-label', label));
-    target.append(c);
   }
 }
 
@@ -362,7 +348,7 @@ function groupPlayers() {
   playerOf.clear();
   for (const g of allGames().sort((a, b) => b.at - a.at)) {
     const name = g.name?.trim() || null;
-    const key = `${name ? name.toLowerCase() : `~${g.deviceId}`}|${g.ip}`;
+    const key = keyOf(g);
     let p = m.get(key);
     if (!p) {
       // The newest game sets the details shown on the row.
@@ -379,68 +365,261 @@ function groupPlayers() {
 
 // ───────────────────────── overview
 
+const SVG = 'http://www.w3.org/2000/svg';
+function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}) {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+}
+
+function rangeLabel() {
+  return range === 'today' ? 'Today' : range === 'yesterday' ? 'Yesterday' : `Last ${range} days`;
+}
+const vsLabel = () => (range === 'today' ? 'vs yesterday' : range === 'yesterday' ? 'vs the day before' : `vs the ${range} days before`);
+
+const keyOf = (g: Game) => `${g.name?.trim() ? g.name.trim().toLowerCase() : `~${g.deviceId}`}|${g.ip}`;
+const playerCount = (games: Game[]) => new Set(games.map(keyOf)).size;
+const avgScore = (games: Game[]) => (games.length ? Math.round(games.reduce((n, g) => n + g.total, 0) / games.length) : 0);
+
+/** A smooth line through the points that never overshoots between two of them. */
+function smooth(pts: [number, number][]) {
+  if (!pts.length) return '';
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const p = pts[i - 2] ?? pts[i - 1];
+    const n = pts[i + 1] ?? pts[i];
+    const lo = Math.min(y0, y1);
+    const hi = Math.max(y0, y1);
+    const c1y = Math.min(hi, Math.max(lo, y0 + (y1 - p[1]) / 6));
+    const c2y = Math.min(hi, Math.max(lo, y1 - (n[1] - y0) / 6));
+    d += ` C${x0 + (x1 - x0) / 3},${c1y} ${x1 - (x1 - x0) / 3},${c2y} ${x1},${y1}`;
+  }
+  return d;
+}
+
+/** Line + soft fill in a 100×H box stretched to its container. */
+let gradN = 0;
+function linePlot(values: number[], max: number, color: string, h: number, fill = true) {
+  const g = svg('g');
+  if (!values.length) return g;
+  const step = values.length > 1 ? 100 / (values.length - 1) : 0;
+  const pts = values.map((v, i): [number, number] => [values.length > 1 ? i * step : 50, h - (max ? (v / max) * h : 0)]);
+  const line = smooth(pts);
+  if (fill) {
+    const id = `fade${++gradN}`;
+    const grad = svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+    grad.append(svg('stop', { offset: 0, 'stop-color': color, 'stop-opacity': 0.32 }), svg('stop', { offset: 1, 'stop-color': color, 'stop-opacity': 0 }));
+    const defs = svg('defs');
+    defs.append(grad);
+    g.append(defs, svg('path', { d: `${line} L${pts.at(-1)![0]},${h} L${pts[0][0]},${h} Z`, fill: `url(#${id})` }));
+  }
+  g.append(svg('path', { d: line, fill: 'none', stroke: color, 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  return g;
+}
+
+function spark(values: number[] | null) {
+  const box = el('div', 'spark');
+  if (!values || values.length < 2 || !values.some((v) => v > 0)) return box;
+  const min = Math.min(...values);
+  const lift = min > 0 ? min * 0.8 : 0; // averages hover far above zero: show their movement
+  const s = svg('svg', { viewBox: '0 0 100 32', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  s.append(linePlot(values.map((v) => v - lift), Math.max(...values) - lift, 'var(--candle)', 32));
+  box.append(s);
+  return box;
+}
+
+function change(cur: number, prev: number | null, absolute = false) {
+  if (prev === null || (!cur && !prev)) return null;
+  const chip = el('span', 'chg');
+  if (!prev) {
+    chip.textContent = 'new';
+    chip.classList.add('up');
+    return chip;
+  }
+  const diff = cur - prev;
+  const shown = absolute ? `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff))}` : `${Math.round(Math.abs(diff / prev) * 100)}%`;
+  chip.classList.add(diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat');
+  chip.textContent = `${diff > 0 ? '↑' : diff < 0 ? '↓' : ''} ${shown}`.trim();
+  chip.title = `Was ${fmt(prev)} ${vsLabel().replace('vs ', '')}`;
+  return chip;
+}
+
+function kpi(labelText: string, value: string, chg: HTMLElement | null, series: number[] | null, note: string) {
+  const c = el('article', 'kpi');
+  const top = el('div', 'kpi-top');
+  top.append(el('span', 'kpi-label', labelText));
+  if (chg) top.append(chg);
+  const body = el('div', 'kpi-body');
+  const left = el('div');
+  left.append(el('span', 'kpi-value', value), el('span', 'kpi-note', note));
+  body.append(left, spark(series));
+  c.append(top, body);
+  return c;
+}
+
+/** Hours 0…now (today) or 0…23 of the one day shown, in the viewer's time. */
+function hourly(games: Game[], f: (gs: Game[]) => number) {
+  const until = range === 'today' ? new Date().getHours() + 1 : 24;
+  const by: Game[][] = Array.from({ length: until }, () => []);
+  for (const g of games) {
+    const h = new Date(g.at).getHours();
+    if (h < until) by[h].push(g);
+  }
+  return by.map(f);
+}
+
+function niceMax(v: number) {
+  if (v <= 4) return 4;
+  const p = 10 ** Math.floor(Math.log10(v));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return v;
+}
+
+interface Series {
+  name: string;
+  color: string;
+  values: number[];
+}
+/** The big activity chart: gridlines, smooth lines, labels, and a hover readout. */
+function areaChart(target: HTMLElement, labels: string[], tips: string[], series: Series[]) {
+  target.replaceChildren();
+  const max = niceMax(Math.max(1, ...series.flatMap((s) => s.values)));
+  const plot = el('div', 'plot');
+  for (const f of [1, 0.5, 0]) {
+    const line = el('div', 'grid-line');
+    line.style.bottom = `${f * 100}%`;
+    line.append(el('span', 'grid-v', fmt(Math.round(max * f))));
+    plot.append(line);
+  }
+  const H = 100;
+  const s = svg('svg', { viewBox: `0 0 100 ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  series.forEach((x, i) => s.append(linePlot(x.values, max, x.color, H, i === series.length - 1 || series.length === 1)));
+  plot.append(s);
+
+  const n = labels.length;
+  const xAt = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
+  const guide = el('div', 'guide');
+  guide.hidden = true;
+  const dots = series.map((x) => {
+    const d = el('div', 'dot');
+    d.style.setProperty('--c', x.color);
+    guide.append(d);
+    return d;
+  });
+  const tip = el('div', 'tip');
+  guide.append(tip);
+  plot.append(guide);
+  plot.addEventListener('pointermove', (e) => {
+    const r = plot.getBoundingClientRect();
+    const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1))));
+    guide.hidden = false;
+    guide.style.left = `${xAt(i)}%`;
+    guide.classList.toggle('flip', xAt(i) > 70);
+    series.forEach((x, k) => (dots[k].style.bottom = `${(x.values[i] / max) * 100}%`));
+    tip.replaceChildren(el('strong', '', tips[i]), ...series.map((x) => {
+      const row = el('span', 'tip-row');
+      const sw = el('i');
+      sw.style.background = x.color;
+      row.append(sw, `${x.name} `, el('b', '', fmt(x.values[i])));
+      return row;
+    }));
+  });
+  plot.addEventListener('pointerleave', () => (guide.hidden = true));
+
+  const axis = el('div', 'x-axis');
+  const every = Math.ceil(n / (target.clientWidth < 520 ? 6 : 10));
+  labels.forEach((l, i) => {
+    if (i % every !== 0 && i !== n - 1) return;
+    if (i === n - 1 && i % every !== 0 && (n - 1) % every < every / 2) return;
+    const t = el('span', '', l);
+    t.style.left = `${xAt(i)}%`;
+    axis.append(t);
+  });
+  target.append(plot, axis);
+  $('activity-legend').replaceChildren(
+    ...(series.length > 1
+      ? series.map((x) => {
+          const k = el('span', 'key');
+          const sw = el('i');
+          sw.style.background = x.color;
+          k.append(sw, x.name);
+          return k;
+        })
+      : []),
+  );
+}
+
+function ring(target: HTMLElement, done: number, total: number, rows: [string, number, string?][]) {
+  target.replaceChildren();
+  const f = total ? Math.min(1, done / total) : 0;
+  const R = 40;
+  const C = 2 * Math.PI * R;
+  const s = svg('svg', { viewBox: '0 0 100 100', class: 'ring', 'aria-hidden': 'true' });
+  s.append(
+    svg('circle', { cx: 50, cy: 50, r: R, class: 'ring-bg' }),
+    svg('circle', { cx: 50, cy: 50, r: R, class: 'ring-fg', 'stroke-dasharray': `${C * f} ${C}`, transform: 'rotate(-90 50 50)' }),
+  );
+  const fig = el('div', 'ring-fig');
+  fig.append(s);
+  const mid = el('div', 'ring-mid');
+  mid.append(el('span', 'ring-v', total ? `${Math.round(f * 100)}%` : '–'), el('span', 'ring-l', 'finished'));
+  fig.append(mid);
+  const list = el('dl', 'facts');
+  for (const [k, v, cls] of rows) {
+    const d = el('div', cls ?? '');
+    d.append(el('dt', '', k), el('dd', '', fmt(v)));
+    list.append(d);
+  }
+  target.append(fig, list);
+}
+
 let countriesAll = false;
 
 function renderOverview() {
   const games = allGames();
-  const started = sum('play');
-  const finished = sum('finish');
+  const prevGames = prevDays.flatMap((d) => d.games);
+  const has = prevDays.length > 0;
+  const multi = days.length > 1;
+  const chrono = [...days].reverse();
   const visitors = days.reduce((n, d) => n + d.visitors, 0);
-  const avg = games.length ? Math.round(games.reduce((n, g) => n + g.total, 0) / games.length) : 0;
+  const finished = sum('finish');
+  const started = sum('play');
+  const avg = avgScore(games);
   const best = games.reduce((m, g) => Math.max(m, g.total), 0);
   const returning = players.filter((p) => p.games.length > 1).length;
-  const multi = days.length > 1;
-  $('tiles').replaceChildren(
-    tile('Visitors', fmt(visitors), multi ? 'unique per day, added up' : 'unique today'),
-    tile('Players', fmt(players.length), players.length ? `${fmt(returning)} played more than once` : 'name + IP'),
-    tile('Games finished', fmt(finished), `${pct(finished, started)} of ${fmt(started)} started`),
-    tile('Average score', games.length ? fmt(avg) : '–', best ? `best ${fmt(best)}` : ''),
-    tile('Saved / shared', `${fmt(sum('save'))} / ${fmt(sum('share'))}`, `${pct(sum('save') + sum('share'), finished)} of finished`),
-    tile('Audio errors', fmt(sum('audio_error')), sum('audio_error') ? 'a song didn’t play' : 'none'),
+  const psum = (k: string) => prevDays.reduce((n, d) => n + (d.stats[k] ?? 0), 0);
+
+  $('kpis').replaceChildren(
+    kpi('Visitors', fmt(visitors), change(visitors, has ? prevDays.reduce((n, d) => n + d.visitors, 0) : null), multi ? chrono.map((d) => d.visitors) : null, multi ? 'daily uniques, summed' : 'unique devices'),
+    kpi('Players', fmt(players.length), change(players.length, has ? playerCount(prevGames) : null), multi ? chrono.map((d) => playerCount(d.games)) : hourly(games, playerCount), `${fmt(returning)} returning`),
+    kpi('Games finished', fmt(finished), change(finished, has ? psum('finish') : null), multi ? chrono.map((d) => d.games.length) : hourly(games, (g) => g.length), `of ${fmt(started)} started`),
+    kpi('Average score', games.length ? fmt(avg) : '–', games.length ? change(avg, has && prevGames.length ? avgScore(prevGames) : null, true) : null, multi ? chrono.filter((d) => d.games.length).map((d) => avgScore(d.games)) : [...games].sort((a, b) => a.at - b.at).map((g) => g.total), best ? `best ${fmt(best)}` : 'no games yet'),
   );
 
-  // Activity: games per day over a range, per hour (your time) for a single day.
   if (multi) {
-    const rows = [...days].reverse().map((d): [string, number, string] => {
-      const dt = new Date(`${d.day}T12:00:00Z`);
-      const short = dt.toLocaleDateString([], { day: 'numeric', month: 'short' });
-      return [days.length > 10 ? String(dt.getUTCDate()) : short, d.games.length, `${short}: ${fmt(d.games.length)} games · ${fmt(d.visitors)} visitors`];
-    });
-    $('activity-sub').textContent = 'Finished games per day';
-    columns($('activity'), rows);
+    const fmtDay = (d: Day) => new Date(`${d.day}T12:00:00Z`).toLocaleDateString([], { day: 'numeric', month: 'short' });
+    $('activity-sub').textContent = `Per day · ${rangeLabel().toLowerCase()}`;
+    areaChart($('activity'), chrono.map(fmtDay), chrono.map(fmtDay), [
+      { name: 'Visitors', color: 'var(--rose)', values: chrono.map((d) => d.visitors) },
+      { name: 'Games', color: 'var(--candle)', values: chrono.map((d) => d.games.length) },
+    ]);
   } else {
-    const hours = Array.from({ length: 24 }, () => 0);
-    for (const g of games) hours[new Date(g.at).getHours()]++;
-    $('activity-sub').textContent = 'Finished games by hour, your time';
-    columns(
-      $('activity'),
-      hours.map((n, h): [string, number, string] => [h % 3 === 0 ? String(h).padStart(2, '0') : '', n, `${String(h).padStart(2, '0')}:00–${String(h).padStart(2, '0')}:59: ${fmt(n)} games`]),
-    );
+    const hrs = hourly(games, (g) => g.length);
+    const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+    $('activity-sub').textContent = 'Finished games per hour, your time';
+    areaChart($('activity'), hrs.map((_, h) => hh(h)), hrs.map((_, h) => `${hh(h)}–${String(h).padStart(2, '0')}:59`), [{ name: 'Games', color: 'var(--candle)', values: hrs }]);
   }
 
-  bars(
-    $('drop'),
-    [1, 2, 3, 4, 5].map((r) => [`Round ${r}`, sum(`quit_r${r}`) + sum(`leave_r${r}`)] as [string, number]),
-    'Nobody stopped mid-game',
-  );
-  bars($('sources'), prefixed('src:').map(([k, v]) => [label(k), v]));
-  const cs = prefixed('country:');
-  const LIMIT = 8;
-  bars($('countries'), (countriesAll ? cs : cs.slice(0, LIMIT)).map(([k, v]) => [country(k), v]));
-  const more = $<HTMLButtonElement>('countries-more');
-  more.hidden = cs.length <= LIMIT;
-  more.textContent = countriesAll ? 'Show fewer' : `Show all ${cs.length} countries`;
-  bars($('devices'), prefixed('device:').map(([k, v]) => [deviceLabel(k), v]));
-
-  const buckets: [string, number][] = [
-    ['4500+', 0],
-    ['4000–4499', 0],
-    ['3000–3999', 0],
-    ['2000–2999', 0],
-    ['under 2000', 0],
-  ];
-  for (const g of games) buckets[g.total >= 4500 ? 0 : g.total >= 4000 ? 1 : g.total >= 3000 ? 2 : g.total >= 2000 ? 3 : 4][1]++;
-  bars($('scores'), buckets, 'No finished games yet');
+  const audio = sum('audio_error');
+  ring($('completion'), finished, started, [
+    ['Started', started],
+    ['Play again', sum('again')],
+    ['Saved', sum('save')],
+    ['Shared', sum('share')],
+    ['Audio errors', audio, audio ? 'warn' : ''],
+  ]);
 
   const top = $('top-players');
   top.replaceChildren();
@@ -448,15 +627,69 @@ function renderOverview() {
   if (!ranked.length) top.append(el('li', 'sub', 'No finished games yet'));
   for (const p of ranked) {
     const li = el('li');
-    const who = el('span', 'mini-name', p.name ?? '(no name)');
-    if (!p.name) who.classList.add('sub');
-    li.append(who, el('span', 'mini-meta', `${country(p.country)}${p.games.length > 1 ? ` · ${p.games.length} games` : ''}`), el('span', 'mini-score', fmt(p.best)));
+    const who = el('div', 'mini-who');
+    who.append(el('span', `mini-name${p.name ? '' : ' sub'}`, p.name ?? '(no name)'), el('span', 'mini-meta', `${country(p.country)}${p.games.length > 1 ? ` · ${p.games.length} games` : ''}`));
+    li.append(who, el('span', 'mini-score', fmt(p.best)));
     top.append(li);
   }
+
+  const cs = prefixed('country:');
+  const LIMIT = 6;
+  bars($('countries'), (countriesAll ? cs : cs.slice(0, LIMIT)).map(([k, v]) => [country(k), v]));
+  const more = $<HTMLButtonElement>('countries-more');
+  more.hidden = cs.length <= LIMIT;
+  more.textContent = countriesAll ? 'Fewer' : `All ${cs.length}`;
+
+  // Audience: phone vs computer as one split bar, then the top sources.
+  const dev = prefixed('device:');
+  const devTotal = dev.reduce((n, d) => n + d[1], 0);
+  const split = $('devices');
+  split.replaceChildren();
+  if (devTotal) {
+    const bar = el('div', 'split-bar');
+    const keys = el('div', 'split-keys');
+    dev.forEach(([k, v], i) => {
+      const seg = el('span');
+      seg.style.flex = String(v);
+      seg.className = `seg-${i % 3}`;
+      seg.title = `${deviceLabel(k)}: ${fmt(v)}`;
+      bar.append(seg);
+      const key = el('span', 'key');
+      const sw = el('i', `seg-${i % 3}`);
+      key.append(sw, `${deviceLabel(k)} `, el('b', '', pct(v, devTotal)));
+      keys.append(key);
+    });
+    split.append(bar, keys);
+  }
+  bars($('sources'), prefixed('src:').slice(0, 4).map(([k, v]) => [label(k), v]));
+
+  bars(
+    $('drop'),
+    [1, 2, 3, 4, 5].map((r) => [`Round ${r}`, sum(`quit_r${r}`) + sum(`leave_r${r}`)] as [string, number]),
+    'Nobody stopped mid-game',
+  );
+  const buckets: [string, number][] = [
+    ['4500+', 0],
+    ['4000–4499', 0],
+    ['3000–3999', 0],
+    ['2000–2999', 0],
+    ['Under 2000', 0],
+  ];
+  for (const g of games) buckets[g.total >= 4500 ? 0 : g.total >= 4000 ? 1 : g.total >= 3000 ? 2 : g.total >= 2000 ? 3 : 4][1]++;
+  bars($('scores'), buckets, 'No finished games yet');
 }
 $('countries-more').addEventListener('click', () => {
   countriesAll = !countriesAll;
   renderOverview();
+});
+// The chart picks how many labels fit, so redraw it when the width changes a lot.
+let lastW = 0;
+window.addEventListener('resize', () => {
+  const w = $('activity').clientWidth;
+  if (days.length && Math.abs(w - lastW) > 80) {
+    lastW = w;
+    renderOverview();
+  }
 });
 
 // ───────────────────────── players tab

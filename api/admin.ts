@@ -1,7 +1,7 @@
 /**
  * The owner's stats, for the /admin page.
  *  POST   /api/admin {password} → signs in: an HttpOnly cookie that lasts 90 days on this browser.
- *  GET    /api/admin?days=1..30 → daily counters, unique visitors and finished games (UTC dates, newest first).
+ *  GET    /api/admin?days=1..60 → daily counters, unique visitors and finished games (UTC dates, newest first).
  *  DELETE /api/admin            → signs out.
  * The password is the LANA_ADMIN_PASSWORD env var (LANA_ADMIN_KEY also works). Without one set,
  * every call answers 404, as if there were nothing here. Changing the password signs every browser out.
@@ -69,24 +69,26 @@ export async function GET(req: Request): Promise<Response> {
   const pw = password();
   if (!pw) return fail(404, 'missing', 'Not found');
   if (!signedIn(req, pw)) return fail(401, 'signin', 'Sign in');
-  const days = Math.min(30, Math.max(1, Number(new URL(req.url).searchParams.get('days')) || 7));
+  // Up to 60: the page asks for twice the range it shows, to compare with the period before.
+  const days = Math.min(60, Math.max(1, Number(new URL(req.url).searchParams.get('days')) || 7));
   const r = redis();
-  const out = [];
-  for (let i = 0; i < days; i++) {
-    const d = day(Date.now() - i * 86_400_000);
-    const [stats, visitors, games] = await Promise.all([r.hgetall(`lana:stats:${d}`), r.smembers(visitorsKey(d)), r.lrange(gamesKey(d), 0, -1)]);
-    out.push({
-      day: d,
-      stats: Object.fromEntries(Object.entries(stats ?? {}).map(([k, v]) => [k, Number(v)])),
-      visitors: visitors.length,
-      games: games.flatMap((g) => {
-        try {
-          return [JSON.parse(g) as GameLog];
-        } catch {
-          return [];
-        }
-      }),
-    });
-  }
+  const out = await Promise.all(
+    Array.from({ length: days }, async (_, i) => {
+      const d = day(Date.now() - i * 86_400_000);
+      const [stats, visitors, games] = await Promise.all([r.hgetall(`lana:stats:${d}`), r.smembers(visitorsKey(d)), r.lrange(gamesKey(d), 0, -1)]);
+      return {
+        day: d,
+        stats: Object.fromEntries(Object.entries(stats ?? {}).map(([k, v]) => [k, Number(v)])),
+        visitors: visitors.length,
+        games: games.flatMap((g) => {
+          try {
+            return [JSON.parse(g) as GameLog];
+          } catch {
+            return [];
+          }
+        }),
+      };
+    }),
+  );
   return json({ days: out });
 }
