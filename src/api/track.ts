@@ -54,9 +54,10 @@ const SOURCE_HOSTS: [RegExp, string][] = [
   [/(^|\.)google\.[a-z.]+$/, 'google'],
   [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'],
   [/(^|\.)reddit\.com$/, 'reddit'],
+  [/(^|\.)(discord\.com|discord\.gg|discordapp\.com)$/, 'discord'],
   [/(^|\.)bleedcode\.space$/, 'bleedcode'],
 ];
-const NAMES = new Set(['instagram', 'tiktok', 'x', 'facebook', 'whatsapp', 'google', 'youtube', 'reddit', 'bleedcode']);
+const NAMES = new Set(['instagram', 'tiktok', 'x', 'facebook', 'whatsapp', 'google', 'youtube', 'reddit', 'discord', 'bleedcode']);
 
 /** Where this visit came from: ?utm_source=…, else the referrer, else direct. Kept for the tab's lifetime. */
 const source = (() => {

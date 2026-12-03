@@ -51,7 +51,7 @@ export const FUNNEL = ['play', 'r1_heard', 'r1_touch', 'r1_lock', 'r2_start'] as
 /** Which line the save invite showed (invite_shown:<variant>, invite_yes:<variant>). */
 export const INVITE_VARIANTS = ['rank', 'beats', 'improve'] as const;
 /** Where a visit came from: a referrer or utm_source, bucketed so the counters stay small. */
-export const SOURCES = ['direct', 'instagram', 'tiktok', 'x', 'facebook', 'whatsapp', 'google', 'youtube', 'reddit', 'bleedcode', 'other'] as const;
+export const SOURCES = ['direct', 'instagram', 'tiktok', 'x', 'facebook', 'whatsapp', 'google', 'youtube', 'reddit', 'discord', 'bleedcode', 'other'] as const;
 export const DEVICES = ['mobile', 'desktop'] as const;
 
 export const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
