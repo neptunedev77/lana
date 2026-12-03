@@ -489,9 +489,18 @@ async function showFinal() {
       return li;
     }),
   );
+  setSongsOpen(false);
   recapCanvas = null;
   await drawRecap();
 }
+
+// Phones: the song list opens under the recap on demand.
+const songsToggle = $<HTMLButtonElement>('songs-toggle');
+function setSongsOpen(open: boolean) {
+  songsToggle.setAttribute('aria-expanded', String(open));
+  document.querySelector('.final-body')!.classList.toggle('songs-open', open);
+}
+songsToggle.addEventListener('click', () => setSongsOpen(songsToggle.getAttribute('aria-expanded') !== 'true'));
 
 async function drawRecap() {
   const game = store.game!;

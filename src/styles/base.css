@@ -2462,25 +2462,91 @@ a:focus-visible {
   display: none;
 }
 
-/* Results: the recap card is the hero, centred and filling the panel. It already lists the
-   five songs (each round linked to Apple Music as it was played), so no separate list. */
+/* Results. Wide screens: recap and the song list side by side, centred.
+   Phones: the recap fills the panel; the songs hide behind "The 5 songs", in a compact list. */
 .final-body {
-  flex-direction: column;
-  align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 10px;
-}
-.recap-preview {
-  flex: 1 1 0;
-  min-height: 0;
-  height: auto;
-  max-height: none;
-  width: auto;
-  max-width: 100%;
+  gap: 20px;
 }
 .final-list {
+  flex: 0 1 300px;
+}
+.songs-toggle {
   display: none;
+}
+@media (max-width: 600px) {
+  .final-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+  .recap-preview {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    width: auto;
+    max-width: 100%;
+    align-self: center;
+  }
+  .songs-toggle {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    align-self: center;
+    padding: 6px 14px;
+    border: 0;
+    border-radius: var(--pill);
+    background: rgb(0 0 0 / 0.18);
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .songs-toggle svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.25s var(--ease);
+  }
+  .songs-toggle[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  .final-list {
+    display: none;
+    flex: none;
+    gap: 6px;
+  }
+  .final-body.songs-open .final-list {
+    display: flex;
+    animation: songs-in 0.3s var(--ease);
+  }
+  /* Compact rows: cover (opens Apple Music), title, %. */
+  .final-list li {
+    grid-template-columns: 28px 1fr auto;
+  }
+  .final-list .cover-slot {
+    width: 28px;
+  }
+  .final-list .t a {
+    display: none;
+  }
+  .final-list .p {
+    font-size: 13px;
+  }
+}
+@keyframes songs-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 /* Touch screens: the whole card is the tap target; the corner icon would sit on the wordmark. */
 @media (hover: none) {
