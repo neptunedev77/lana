@@ -105,27 +105,32 @@ export async function renderRecap(input: RecapInput): Promise<HTMLCanvasElement>
   g.fillStyle = MUTED;
   g.font = `italic 600 34px ${DISPLAY}`;
   g.fillText('out of 5000', W / 2, 1108);
+  // The title is an era earned by score: a small "your era" over it says so.
+  g.fillStyle = MUTED;
+  g.font = `italic 600 28px ${DISPLAY}`;
+  g.fillText('your era', W / 2, 1166);
   const rank = rankTitle(total);
   g.font = `700 50px ${DISPLAY}`;
   const rw = Math.min(W - 200, g.measureText(rank).width + 110);
   g.strokeStyle = 'rgba(232,176,98,0.55)';
   g.lineWidth = 2;
   g.beginPath();
-  g.roundRect(W / 2 - rw / 2, 1136, rw, 80, 40);
+  g.roundRect(W / 2 - rw / 2, 1184, rw, 80, 40);
   g.stroke();
   g.fillStyle = CANDLE;
-  g.fillText(rank, W / 2, 1192, rw - 40);
+  g.fillText(rank, W / 2, 1240, rw - 40);
   const perfects = results.filter((r) => isPerfect(r.finalRatio)).length;
-  g.fillStyle = MUTED;
-  g.font = `italic 600 28px ${DISPLAY}`;
-  const withPerfects = perfects === 1 ? 'with one perfect round' : `with ${perfects} perfect rounds`;
-  g.fillText(perfects > 0 ? `your era, ${withPerfects}` : 'your era', W / 2, 1260);
+  if (perfects > 0) {
+    g.fillStyle = MUTED;
+    g.font = `italic 600 28px ${DISPLAY}`;
+    g.fillText(perfects === 1 ? 'with one perfect round' : `with ${perfects} perfect rounds`, W / 2, 1302);
+  }
   g.textAlign = 'left';
 
-  divider(g, 1294);
+  divider(g, 1332);
 
   // 5. The five songs, journal style: cover, title, dotted leader, grade and accuracy.
-  results.forEach((r, i) => songLine(g, input, i, r, 1330 + i * 76));
+  results.forEach((r, i) => songLine(g, input, i, r, 1366 + i * 76));
 
   // 6. Footer: the cat curled up on the left, a candle on the right, the address between.
   const cat = new Cat();

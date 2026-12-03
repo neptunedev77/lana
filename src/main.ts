@@ -474,7 +474,7 @@ async function showFinal() {
   ui.finalRank.textContent = rankTitle(total);
   // The title is an era earned by score, so say so, and how far the next one is.
   const next = nextRank(total);
-  ui.finalEra.textContent = next ? `your era · ${next.points} points to ${next.title}` : 'your era · the highest one';
+  ui.finalEra.textContent = next ? `${next.points} points to ${next.title}` : 'the highest one';
   countUp(1200, (t) => (ui.finalTotal.textContent = String(Math.round(total * t))));
   const token = game.spec.gameToken;
   submission = token ? pendingFrom(token, game.results) : null;

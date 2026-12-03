@@ -1252,6 +1252,12 @@ a:focus-visible {
   font-size: 18px;
 }
 /* Under the era: what it is and how far the next one is, in a quiet line. */
+.era-label {
+  margin-top: 10px;
+}
+.era-label + .ribbon {
+  margin-top: 3px;
+}
 .era-note {
   margin-top: 5px;
   font-size: 13px;
