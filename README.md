@@ -33,7 +33,7 @@ Five songs, five rounds, one score out of 5000.
 
 ## Play
 
-Open **[lana.bleedcode.space](https://lana.bleedcode.space)** (soon) on your phone or desktop. Nothing to install. Headphones recommended.
+Open **[lana.bleedcode.space](https://lana.bleedcode.space)** on your phone or desktop. Nothing to install. Headphones recommended.
 
 ---
 
