@@ -1,7 +1,10 @@
 /**
  * Play stats, read in the Upstash Data Browser:
  *  - lana:stats:<YYYY-MM-DD>     hash of daily counters (visits, plays, finished games, saves, shares…),
- *                                 plus where visits came from (src:*), device:* and country:*.
+ *                                 plus where visits came from (src:*), device:* and country:*, and
+ *                                 accounts: acct_new:<email|google>, acct_from:<where>, login:<email|google>,
+ *                                 code_sent, code_ok, code_bad, mail_fail, google_fail, claimed_games,
+ *                                 and the invite (invite_shown, invite_yes, invite_no, chip_click, login_click).
  *  - lana:visitors:<YYYY-MM-DD>  set of anonymous device ids seen that day (SCARD = unique visitors).
  *  - lana:log:games:<YYYY-MM-DD> list of finished games, newest first: name, score, the five rounds,
  *                                 device id, IP, country, device and source.
@@ -14,7 +17,7 @@ const COUNTER_TTL = 400 * 24 * 3600;
 const GAMES_PER_DAY = 20000;
 
 /** Events the client may count. */
-export const EVENTS = ['visit', 'play', 'again', 'quit', 'leave', 'save', 'share', 'audio_error'] as const;
+export const EVENTS = ['visit', 'play', 'again', 'quit', 'leave', 'save', 'share', 'audio_error', 'invite_shown', 'invite_yes', 'invite_no', 'chip_click', 'login_click'] as const;
 export type EventType = (typeof EVENTS)[number];
 /** Where a visit came from: a referrer or utm_source, bucketed so the counters stay small. */
 export const SOURCES = ['direct', 'instagram', 'tiktok', 'x', 'facebook', 'whatsapp', 'google', 'youtube', 'reddit', 'bleedcode', 'other'] as const;
@@ -37,9 +40,16 @@ export const countryOf = (req: Request) => {
 };
 
 async function bump(fields: string[], t: number) {
+  await countStats(Object.fromEntries(fields.map((f) => [f, 1])), t);
+}
+
+/** Adds to today's counters, e.g. {acct_new:email: 1, claimed_games: 3}. */
+export async function countStats(fields: Record<string, number>, t = Date.now()) {
   const r = redis();
   const key = statsKey(day(t));
-  for (const f of fields) await r.hincrby(key, f, 1);
+  const entries = Object.entries(fields).filter(([, n]) => n > 0);
+  if (!entries.length) return;
+  for (const [f, n] of entries) await r.hincrby(key, f, n);
   await r.expire(key, COUNTER_TTL);
 }
 

@@ -166,6 +166,33 @@ describe('accounts', () => {
     }
   });
 
+  it('records how accounts are made and used, for the admin', async () => {
+    setGoogleVerifier(async (t) => (t.token === 'g-token' ? 'gil@example.com' : null));
+    try {
+      // An email account from the results invite, then a returning sign-in.
+      await auth(req('auth', { step: 'send', email: 'ana@example.com', from: 'invite' }));
+      const first = await (await auth(req('auth', { step: 'verify', email: 'ana@example.com', code: inbox.get('ana@example.com'), from: 'invite' }))).json();
+      await auth(req('auth', { step: 'claim', ticket: first.ticket, handle: 'ana', from: 'invite' }));
+      await emailIn('ana@example.com');
+      // A Google account from home; a made-up origin is kept as 'other'.
+      vi.setSystemTime(Date.now() + 1000);
+      const g = await (await auth(req('auth', { step: 'google', accessToken: 'g-token', from: 'home' }))).json();
+      await auth(req('auth', { step: 'claim', ticket: g.ticket, handle: 'gil', from: 'somewhere' }));
+      await auth(req('auth', { step: 'verify', email: 'ana@example.com', code: '000000' }));
+
+      const stats = await redis().hgetall(`lana:stats:${day()}`);
+      expect(stats).toMatchObject({ 'acct_new:email': '1', 'acct_new:google': '1', 'login:email': '1', 'acct_from:invite': '1', 'acct_from:other': '1', code_sent: '2', code_ok: '2' });
+
+      const { listAccounts } = await import('../../api/_lib/players.ts');
+      const list = await listAccounts();
+      expect(list.map((a) => a.handle)).toEqual(['gil', 'ana']);
+      expect(list[0]).toMatchObject({ via: 'google', from: 'other', logins: 1 });
+      expect(list[1]).toMatchObject({ via: 'email', from: 'invite', logins: 2, email: 'an•••@example.com' });
+    } finally {
+      setGoogleVerifier(null);
+    }
+  });
+
   it("moves this device's guest games to the new account", async () => {
     const deviceId = 'device-1234-abcd';
     for (const err of [0, -2]) {

@@ -6,7 +6,8 @@
  * Also the leaderboard sheet and the "Playing as …" line on home.
  */
 import { cleanHandle, validateEmail, validateGuestName, validateHandle } from '../../shared/names.ts';
-import { ApiError, account, type AuthReply, type BoardRow, checkHandle, leaderboard, me, type Me } from '../api/account.ts';
+import { ApiError, account, type AuthReply, type BoardRow, checkHandle, leaderboard, me, type Me, type Origin } from '../api/account.ts';
+import { track } from '../api/track.ts';
 import { ACCOUNTS } from '../features.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -170,8 +171,9 @@ const EMAIL_COPY: Record<Reason, [string, string, string]> = {
  *  - start 'email' ("Log in", or "Save my progress" after a game): straight to the email.
  * `then` runs when it closes having done its job: a guest name saved, or signed in (true).
  */
-export function openAuth(opts: { start?: 'guest' | 'email'; reason?: Reason; then?: (signedIn: boolean) => void } = {}) {
+export function openAuth(opts: { start?: 'guest' | 'email'; reason?: Reason; from?: Origin; then?: (signedIn: boolean) => void } = {}) {
   const start = ACCOUNTS ? (opts.start ?? 'guest') : 'guest';
+  account.origin = opts.from ?? (start === 'guest' ? 'guest' : 'other');
   then = opts.then ?? null;
   trail = [];
   busy = false;
@@ -514,7 +516,11 @@ function linkButton(text: string, onClick: () => void) {
 export function renderWho() {
   const who = account.who;
   el.who.replaceChildren();
-  const login = () => linkButton('Log in', () => openAuth({ start: 'email', reason: 'login' }));
+  const login = () =>
+    linkButton('Log in', () => {
+      track('login_click');
+      openAuth({ start: 'email', reason: 'login', from: 'home' });
+    });
   if (!who) {
     if (ACCOUNTS) el.who.append('Have an account? ', login());
     return;

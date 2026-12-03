@@ -28,8 +28,13 @@ export interface Player {
   id: string;
   handle: string;
   email: string;
+  /** How the account was made, and from which button. */
+  via: SignInVia;
+  from: string;
   best: number;
   createdAt: number;
+  lastLogin: number;
+  logins: number;
   games: number;
   rounds: number;
   perfects: number;
@@ -38,7 +43,14 @@ export interface Player {
   worstGuess: Guess | null;
 }
 
+export type SignInVia = 'email' | 'google';
+/** Where the sign-in sheet was opened from (for the admin's funnel). */
+export const ORIGINS = ['invite', 'chip', 'home', 'guest', 'other'] as const;
+export type Origin = (typeof ORIGINS)[number];
+
 const pkey = (id: string) => `lana:player:${id}`;
+/** Every account, by when it was made (the admin lists them). */
+export const ACCOUNTS = 'lana:accounts';
 const hkey = (handle: string) => `lana:handle:${handle}`;
 const histKey = (id: string) => `lana:history:${id}`;
 const ekey = (email: string) => `lana:email:${email}`;
@@ -65,8 +77,12 @@ export async function getPlayer(id: string): Promise<Player | null> {
     id,
     handle: h.handle,
     email: h.email ?? '',
+    via: h.via === 'google' ? 'google' : 'email',
+    from: h.from ?? '',
     best: num(h.best),
     createdAt: num(h.createdAt),
+    lastLogin: num(h.lastLogin) || num(h.createdAt),
+    logins: num(h.logins),
     games: num(h.games),
     rounds: num(h.rounds),
     perfects: num(h.perfects),
@@ -92,7 +108,7 @@ export const handleTaken = async (handle: string) => (await redis().get(hkey(han
  * Claims the handle and the email together. 'taken' when someone has the @,
  * 'email' when the email already has an account (two tabs racing).
  */
-export async function createPlayer(handle: string, email: string): Promise<Player | 'taken' | 'email'> {
+export async function createPlayer(handle: string, email: string, via: SignInVia = 'email', from: string = 'other'): Promise<Player | 'taken' | 'email'> {
   const id = randomUUID();
   const r = redis();
   if (!(await r.set(ekey(email), id, { nx: true }))) return 'email';
@@ -101,8 +117,49 @@ export async function createPlayer(handle: string, email: string): Promise<Playe
     return 'taken';
   }
   const createdAt = Date.now();
-  await r.hset(pkey(id), { handle, email, best: '0', createdAt: String(createdAt), games: '0', rounds: '0', perfects: '0', pointsSum: '0' });
-  return { id, handle, email, best: 0, createdAt, games: 0, rounds: 0, perfects: 0, pointsSum: 0, bestGuess: null, worstGuess: null };
+  const t = String(createdAt);
+  await r.hset(pkey(id), { handle, email, via, from, best: '0', createdAt: t, lastLogin: t, logins: '1', games: '0', rounds: '0', perfects: '0', pointsSum: '0' });
+  await r.zaddGt(ACCOUNTS, createdAt, id);
+  return { id, handle, email, via, from, best: 0, createdAt, lastLogin: createdAt, logins: 1, games: 0, rounds: 0, perfects: 0, pointsSum: 0, bestGuess: null, worstGuess: null };
+}
+
+/** A returning player signed in: when, and how many times. */
+export async function noteLogin(p: Player, t = Date.now()) {
+  const r = redis();
+  await r.hset(pkey(p.id), { lastLogin: String(t) });
+  await r.hincrby(pkey(p.id), 'logins', 1);
+}
+
+/** "an•••@gmail.com": enough to recognise, not enough to copy. */
+export function maskEmail(email: string) {
+  const [user, domain] = email.split('@');
+  if (!domain) return '•••';
+  return `${user.slice(0, Math.min(2, Math.max(1, user.length - 1)))}•••@${domain}`;
+}
+
+/** The newest accounts first, for the admin (emails masked). */
+export async function listAccounts(limit = 1000) {
+  const ids = await redis().zrevrange(ACCOUNTS, 0, limit - 1);
+  const all = await Promise.all(ids.map(({ member }) => getPlayer(member)));
+  return all.flatMap((p) =>
+    p
+      ? [
+          {
+            handle: p.handle,
+            email: maskEmail(p.email),
+            via: p.via,
+            from: p.from,
+            createdAt: p.createdAt,
+            lastLogin: p.lastLogin,
+            logins: p.logins,
+            games: p.games,
+            best: p.best,
+            avg: p.games ? Math.round(p.pointsSum / p.games) : 0,
+            perfects: p.perfects,
+          },
+        ]
+      : [],
+  );
 }
 
 /** Adds a saved game to the player's stats and history. Returns the updated player. */

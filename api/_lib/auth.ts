@@ -59,19 +59,19 @@ export async function checkLoginCode(email: string, code: string): Promise<CodeC
 
 // ───────────────────────── tickets: "this email is verified, let it pick an @"
 
-export function signTicket(email: string, now = Date.now()): string {
-  const data = Buffer.from(JSON.stringify({ e: email, x: now + TICKET_TTL_MS })).toString('base64url');
+export function signTicket(email: string, via: 'email' | 'google' = 'email', now = Date.now()): string {
+  const data = Buffer.from(JSON.stringify({ e: email, v: via, x: now + TICKET_TTL_MS })).toString('base64url');
   return `${data}.${mac('ticket', data)}`;
 }
 
-/** The verified email in a ticket, or null if it's forged or expired. */
-export function readTicket(ticket: unknown, now = Date.now()): string | null {
+/** The verified email in a ticket (and how it was verified), or null if it's forged or expired. */
+export function readTicket(ticket: unknown, now = Date.now()): { email: string; via: 'email' | 'google' } | null {
   if (typeof ticket !== 'string') return null;
   const [data, sig] = ticket.split('.');
   if (!data || !sig || !same(sig, mac('ticket', data))) return null;
   try {
-    const t = JSON.parse(Buffer.from(data, 'base64url').toString()) as { e: string; x: number };
-    return typeof t.e === 'string' && t.x > now ? t.e : null;
+    const t = JSON.parse(Buffer.from(data, 'base64url').toString()) as { e: string; v?: string; x: number };
+    return typeof t.e === 'string' && t.x > now ? { email: t.e, via: t.v === 'google' ? 'google' : 'email' } : null;
   } catch {
     return null;
   }

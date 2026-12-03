@@ -461,7 +461,10 @@ async function showFinal() {
   else if (!account.player) {
     // A guest: the invite to keep their scores after the 2nd game, then every 5 (never after the 1st).
     setStatus('Guest game – not on the leaderboard');
-    if (invite.countGame()) inviteCard.hidden = false;
+    if (invite.countGame()) {
+      inviteCard.hidden = false;
+      track('invite_shown');
+    }
     else ui.finalSignin.hidden = false;
   } else void sendScore();
   // Per-round list (built once per game; the list is the only dynamic DOM here).
@@ -574,10 +577,12 @@ ui.finalRetry.addEventListener('click', () => void sendScore());
 
 // Signing in from the results: the server moves this device's guest games, this one included, to the account.
 const inviteCard = $('invite');
-function signInFromResults() {
+function signInFromResults(from: 'invite' | 'chip') {
+  track(from === 'invite' ? 'invite_yes' : 'chip_click');
   openAuth({
     start: 'email',
     reason: 'save',
+    from,
     then: (signedIn) => {
       if (!signedIn || !account.player) return;
       submission = null;
@@ -588,9 +593,10 @@ function signInFromResults() {
     },
   });
 }
-ui.finalSignin.addEventListener('click', signInFromResults);
-$('invite-yes').addEventListener('click', signInFromResults);
+ui.finalSignin.addEventListener('click', () => signInFromResults('chip'));
+$('invite-yes').addEventListener('click', () => signInFromResults('invite'));
 $('invite-no').addEventListener('click', () => {
+  track('invite_no');
   inviteCard.hidden = true;
   ui.finalSignin.hidden = false;
 });

@@ -1311,3 +1311,75 @@ td.acc {
 .gate-page:has(.gate[hidden]) {
   display: none;
 }
+
+/* Accounts: the overview card's big number, the warnings under the funnel. */
+.acct-big {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -2px 0 10px;
+}
+.warn-line {
+  margin-top: 10px;
+  color: var(--rose);
+  font-size: 12.5px;
+}
+.warn-line[hidden] {
+  display: none;
+}
+
+/* Before a player's name: @ / G for an account (by sign-in method), "guest" otherwise. */
+.who {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-right: 7px;
+  padding: 0 5px;
+  border-radius: var(--pill);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: 1px;
+}
+.who.acct {
+  background: rgb(169 185 143 / 0.16);
+  color: #c3d0ad;
+}
+.who.guest {
+  background: rgb(255 236 210 / 0.05);
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* Accounts tab. */
+.acct-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.acct-cell .sub {
+  font-size: 12px;
+}
+.via {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: var(--pill);
+  font-size: 12px;
+  white-space: nowrap;
+  background: rgb(255 236 210 / 0.06);
+  color: var(--text);
+}
+.via.google {
+  background: rgb(169 185 143 / 0.14);
+  color: #c3d0ad;
+}
+.via.email {
+  background: rgb(232 176 98 / 0.12);
+  color: var(--candle);
+}
+.tools .seg button {
+  padding: 5px 12px;
+  font-size: 13px;
+}

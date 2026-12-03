@@ -9,6 +9,9 @@ import type { RoundResult } from '../../shared/types.ts';
 import { ACCOUNTS } from '../features.ts';
 import { myDeviceId } from './track.ts';
 
+/** Where the sign-in sheet was opened: the results invite, the results chip, home's "Log in", or the first Play. */
+export type Origin = 'invite' | 'chip' | 'home' | 'guest' | 'other';
+
 export interface Player {
   handle: string;
   best: number;
@@ -115,23 +118,26 @@ export const account = {
     }
   },
 
+  /** Where the sign-in sheet was opened from, sent along so the admin can tell which button works. */
+  origin: 'other' as Origin,
+
   /** Emails a sign-in code. On the local dev server without email, the reply carries it. */
   sendCode(email: string) {
-    return call<{ sent: true; devCode?: string }>('/api/auth', { step: 'send', email });
+    return call<{ sent: true; devCode?: string }>('/api/auth', { step: 'send', email, from: this.origin });
   },
 
   async verifyCode(email: string, code: string) {
-    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'verify', email, code, deviceId: myDeviceId() }));
+    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'verify', email, code, deviceId: myDeviceId(), from: this.origin }));
   },
 
   /** An access token from Google's sign-in popup (our own "Continue with Google" button). */
   async google(accessToken: string) {
-    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'google', accessToken, deviceId: myDeviceId() }));
+    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'google', accessToken, deviceId: myDeviceId(), from: this.origin }));
   },
 
   /** A new email picks its @: the account is made, signed in, with this device's guest games. */
   async claim(ticket: string, handle: string) {
-    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'claim', ticket, handle, deviceId: myDeviceId() }));
+    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'claim', ticket, handle, deviceId: myDeviceId(), from: this.origin }));
   },
 
   signedIn(r: AuthReply) {

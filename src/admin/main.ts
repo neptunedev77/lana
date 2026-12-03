@@ -34,6 +34,20 @@ interface Day {
   visitors: number;
   games: Game[];
 }
+/** An account, as /api/admin lists it (the email is masked there). */
+interface Account {
+  handle: string;
+  email: string;
+  via: 'email' | 'google';
+  from: string;
+  createdAt: number;
+  lastLogin: number;
+  logins: number;
+  games: number;
+  best: number;
+  avg: number;
+  perfects: number;
+}
 interface Player {
   key: string;
   name: string | null;
@@ -53,13 +67,15 @@ const TITLE = new Map(SONGS.map((s) => [s.id, s.title]));
 const songTitle = (id: string) => TITLE.get(id) ?? id;
 
 type Range = 'today' | 'yesterday' | '7' | '30';
-type Tab = 'overview' | 'players' | 'games' | 'songs';
-const TABS: Tab[] = ['overview', 'players', 'games', 'songs'];
+type Tab = 'overview' | 'players' | 'accounts' | 'games' | 'songs';
+const TABS: Tab[] = ['overview', 'players', 'accounts', 'games', 'songs'];
 let range: Range = 'today';
 let tab: Tab = TABS.includes(location.hash.slice(1) as Tab) ? (location.hash.slice(1) as Tab) : 'overview';
 let days: Day[] = [];
 /** The same length of time just before, to compare with (empty when the API doesn't go back that far). */
 let prevDays: Day[] = [];
+/** Every account (not just this range's), newest first. */
+let accounts: Account[] = [];
 
 // ───────────────────────── signing in (an HttpOnly cookie the server sets; nothing kept in JS)
 
@@ -77,7 +93,8 @@ async function load(quiet = false) {
     if (res.status === 401) return showGate();
     if (res.status === 404) return showGate('', true);
     if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? `Error ${res.status}`);
-    const data = (await res.json()) as { days: Day[] };
+    const data = (await res.json()) as { days: Day[]; accounts?: Account[] };
+    accounts = data.accounts ?? [];
     days = data.days.slice(offset, offset + span);
     const before = data.days.slice(offset + span, offset + span * 2);
     prevDays = before.length === span ? before : [];
@@ -439,7 +456,9 @@ function rangeLabel() {
 }
 const vsLabel = () => (range === 'today' ? 'vs yesterday' : range === 'yesterday' ? 'vs the day before' : `vs the ${range} days before`);
 
-const keyOf = (g: Game) => `${g.name?.trim() ? g.name.trim().toLowerCase() : `~${g.deviceId}`}|${g.ip}`;
+/** A guest is a name + IP; an account is its @ wherever it plays. */
+const isAccount = (name: string | null | undefined) => !!name?.startsWith('@');
+const keyOf = (g: Game) => (isAccount(g.name) ? g.name!.toLowerCase() : `${g.name?.trim() ? g.name.trim().toLowerCase() : `~${g.deviceId}`}|${g.ip}`);
 const playerCount = (games: Game[]) => new Set(games.map(keyOf)).size;
 const avgScore = (games: Game[]) => (games.length ? Math.round(games.reduce((n, g) => n + g.total, 0) / games.length) : 0);
 
@@ -639,6 +658,82 @@ function ring(target: HTMLElement, done: number, total: number, rows: [string, n
 
 let countriesAll = false;
 
+const SAGE = '#a9b98f';
+const utcDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+const VIA_NAMES: Record<string, string> = { email: 'Email code', google: 'Google' };
+const FROM_NAMES: Record<string, string> = { invite: 'Save invite (results)', chip: '“Log in to save” (results)', home: 'Log in (home)', guest: 'First Play', other: 'Other' };
+
+/** The three account cards: new accounts, the sign-up funnel, where they start (and who plays). */
+function renderAccountCards(made: Account[], games: Game[], prevMade: number | null) {
+  const byEmail = made.filter((a) => a.via === 'email').length;
+  const big = $('acct-big');
+  big.replaceChildren();
+  const v = el('span', 'kpi-value', fmt(made.length));
+  big.append(v);
+  const chg = change(made.length, prevMade);
+  if (chg) big.append(chg);
+  $('acct-sub').textContent = `Made ${rangeLabel().toLowerCase()} · ${fmt(accounts.length)} in all`;
+  const facts = $('acct-facts');
+  facts.replaceChildren();
+  const signins = sum('login:email') + sum('login:google');
+  const rows: [string, string][] = [
+    ['With an email code', fmt(byEmail)],
+    ['With Google', fmt(made.length - byEmail)],
+    ['Sign-ins by returning players', fmt(signins)],
+    ['Guest games saved to accounts', fmt(sum('claimed_games'))],
+  ];
+  for (const [k, val] of rows) {
+    const d = el('div');
+    d.append(el('dt', '', k), el('dd', '', val));
+    facts.append(d);
+  }
+
+  // The funnel: each step out of the one before, so the leaky step stands out.
+  bars(
+    $('funnel'),
+    [
+      ['Invite shown', sum('invite_shown')],
+      ['Invite accepted', sum('invite_yes')],
+      ['Other log-in taps', sum('chip_click') + sum('login_click')],
+      ['Codes sent', sum('code_sent')],
+      ['Codes right', sum('code_ok')],
+      ['Google sign-ins', sum('acct_new:google') + sum('login:google')],
+      ['New accounts', sum('acct_new:email') + sum('acct_new:google')],
+    ],
+    'Nobody has tried to sign in yet',
+  );
+  const warn = $('funnel-warn');
+  const problems = [
+    sum('mail_fail') ? `${fmt(sum('mail_fail'))} email${sum('mail_fail') === 1 ? '' : 's'} failed to send` : '',
+    sum('code_bad') ? `${fmt(sum('code_bad'))} wrong or expired code${sum('code_bad') === 1 ? '' : 's'}` : '',
+    sum('google_fail') ? `${fmt(sum('google_fail'))} Google sign-in${sum('google_fail') === 1 ? '' : 's'} failed` : '',
+    sum('invite_no') ? `${fmt(sum('invite_no'))} closed the invite` : '',
+  ].filter(Boolean);
+  warn.hidden = !problems.length;
+  warn.textContent = problems.join(' · ');
+
+  bars($('acct-from'), prefixed('acct_from:').map(([k, n]) => [FROM_NAMES[k] ?? label(k), n]), 'No new accounts in this range');
+
+  // Finished games played signed in vs as a guest.
+  const mine = games.filter((g) => isAccount(g.name)).length;
+  const share = $('acct-share');
+  share.replaceChildren();
+  if (games.length) {
+    const bar = el('div', 'split-bar');
+    const keys = el('div', 'split-keys');
+    ([['Accounts', mine], ['Guests', games.length - mine]] as [string, number][]).forEach(([k, n], i) => {
+      const seg = el('span', `seg-${i}`);
+      seg.style.flex = String(n);
+      seg.title = `${k}: ${fmt(n)} games`;
+      bar.append(seg);
+      const key = el('span', 'key');
+      key.append(el('i', `seg-${i}`), `${k} `, el('b', '', pct(n, games.length)));
+      keys.append(key);
+    });
+    share.append(bar, keys);
+  } else share.append(el('p', 'sub', 'No finished games yet'));
+}
+
 function renderOverview() {
   const games = allGames();
   const prevGames = prevDays.flatMap((d) => d.games);
@@ -652,6 +747,8 @@ function renderOverview() {
   const best = games.reduce((m, g) => Math.max(m, g.total), 0);
   const returning = players.filter((p) => p.games.length > 1).length;
   const psum = (k: string) => prevDays.reduce((n, d) => n + (d.stats[k] ?? 0), 0);
+  const inRange = new Set(days.map((d) => d.day));
+  const made = accounts.filter((a) => inRange.has(utcDay(a.createdAt)));
 
   $('kpis').replaceChildren(
     kpi('Visitors', fmt(visitors), change(visitors, has ? prevDays.reduce((n, d) => n + d.visitors, 0) : null), multi ? chrono.map((d) => d.visitors) : null, multi ? 'daily uniques, summed' : 'unique devices'),
@@ -666,12 +763,18 @@ function renderOverview() {
     areaChart($('activity'), chrono.map(fmtDay), chrono.map(fmtDay), [
       { name: 'Visitors', color: 'var(--rose)', values: chrono.map((d) => d.visitors) },
       { name: 'Games', color: 'var(--candle)', values: chrono.map((d) => d.games.length) },
+      ...(accounts.length ? [{ name: 'New accounts', color: SAGE, values: chrono.map((d) => made.filter((a) => utcDay(a.createdAt) === d.day).length) }] : []),
     ]);
   } else {
     const hrs = hourly(games, (g) => g.length);
     const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
     $('activity-sub').textContent = 'Finished games per hour, your time';
-    areaChart($('activity'), hrs.map((_, h) => hh(h)), hrs.map((_, h) => `${hh(h)}–${String(h).padStart(2, '0')}:59`), [{ name: 'Games', color: 'var(--candle)', values: hrs }]);
+    const acctHrs = hrs.map((_, h) => made.filter((a) => new Date(a.createdAt).getHours() === h).length);
+    $('activity-sub').textContent = accounts.length ? 'Finished games and new accounts per hour, your time' : 'Finished games per hour, your time';
+    areaChart($('activity'), hrs.map((_, h) => hh(h)), hrs.map((_, h) => `${hh(h)}–${String(h).padStart(2, '0')}:59`), [
+      { name: 'Games', color: 'var(--candle)', values: hrs },
+      ...(accounts.length ? [{ name: 'New accounts', color: SAGE, values: acctHrs }] : []),
+    ]);
   }
 
   const audio = sum('audio_error');
@@ -682,6 +785,9 @@ function renderOverview() {
     ['Shared', sum('share')],
     ['Audio errors', audio, audio ? 'warn' : ''],
   ]);
+
+  const prevSet = new Set(prevDays.map((d) => d.day));
+  renderAccountCards(made, games, has ? accounts.filter((a) => prevSet.has(utcDay(a.createdAt))).length : null);
 
   const top = $('top-players');
   top.replaceChildren();
@@ -756,6 +862,24 @@ window.addEventListener('resize', () => {
 
 // ───────────────────────── players tab
 
+/** A small mark before a name: the sign-in method for an account, "guest" otherwise. */
+function whoBadge(name: string | null) {
+  if (!isAccount(name)) return el('span', 'who guest', 'guest');
+  const a = accounts.find((x) => `@${x.handle}` === name!.toLowerCase());
+  const b = el('span', `who acct ${a?.via ?? ''}`, a?.via === 'google' ? 'G' : '@');
+  b.title = a ? `Account · signs in with ${VIA_NAMES[a.via]}` : 'Account';
+  return b;
+}
+
+let pKind: 'all' | 'account' | 'guest' = 'all';
+document.querySelectorAll<HTMLButtonElement>('#p-kind [data-kind]').forEach((b) =>
+  b.addEventListener('click', () => {
+    pKind = b.dataset.kind as typeof pKind;
+    document.querySelectorAll<HTMLButtonElement>('#p-kind [data-kind]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderPlayers();
+  }),
+);
+
 type PSort = 'name' | 'games' | 'best' | 'avg' | 'last';
 let pSort: { by: PSort; dir: 1 | -1 } = { by: 'last', dir: -1 };
 let pQuery = '';
@@ -763,11 +887,11 @@ const openPlayers = new Set<string>();
 
 function renderPlayers() {
   const q = pQuery.toLowerCase();
-  const list = players.filter((p) => matches(q, p.name ?? '', p.ip, p.country, country(p.country), p.source, p.device));
+  const list = players.filter((p) => (pKind === 'all' || (pKind === 'account') === isAccount(p.name)) && matches(q, p.name ?? '', p.ip, p.country, country(p.country), p.source, p.device));
   const { by, dir } = pSort;
   list.sort((a, b) => (by === 'name' ? (a.name ?? '').localeCompare(b.name ?? '') : by === 'games' ? a.games.length - b.games.length || a.last - b.last : a[by] - b[by]) * dir);
   const returning = players.filter((p) => p.games.length > 1).length;
-  $('players-sub').textContent = pQuery
+  $('players-sub').textContent = pQuery || pKind !== 'all'
     ? `${fmt(list.length)} of ${fmt(players.length)} players`
     : `${fmt(players.length)} players · ${fmt(returning)} played more than once · same name + IP counts as one · tap a row for their games`;
   $('players-empty').hidden = players.length > 0;
@@ -778,6 +902,7 @@ function renderPlayers() {
   for (const p of list) {
     const tr = el('tr', 'row');
     const name = el('td', p.name ? 'strong' : 'sub', p.name ?? '(no name)');
+    name.prepend(whoBadge(p.name));
     const n = el('td', 'num');
     n.append(p.games.length > 1 ? el('span', 'pill', `×${p.games.length}`) : document.createTextNode('1'));
     tr.append(
@@ -974,14 +1099,63 @@ $('songs-more').addEventListener('click', () => {
 });
 sortHeaders<SSort>('ssort', () => sSort, (s) => (sSort = s), ['title', 'avg'], renderSongs);
 
+// ───────────────────────── accounts tab
+
+type ASort = 'handle' | 'createdAt' | 'lastLogin' | 'logins' | 'games' | 'best' | 'avg';
+let aSort: { by: ASort; dir: 1 | -1 } = { by: 'createdAt', dir: -1 };
+let aQuery = '';
+
+function renderAccounts() {
+  const q = aQuery.toLowerCase();
+  const list = accounts.filter((a) => matches(q, a.handle, `@${a.handle}`, a.email, VIA_NAMES[a.via] ?? a.via));
+  const { by, dir } = aSort;
+  list.sort((a, b) => (by === 'handle' ? a.handle.localeCompare(b.handle) : a[by] - b[by]) * dir);
+  const google = accounts.filter((a) => a.via === 'google').length;
+  const played = accounts.filter((a) => a.games > 0).length;
+  $('accounts-sub').textContent = aQuery
+    ? `${fmt(list.length)} of ${fmt(accounts.length)} accounts`
+    : `${fmt(accounts.length)} accounts, all time · ${fmt(accounts.length - google)} email, ${fmt(google)} Google · ${fmt(played)} have saved games · emails are partly hidden`;
+  $('accounts-empty').hidden = accounts.length > 0;
+  markSort('asort', aSort);
+  const tbody = $('accounts').querySelector('tbody')!;
+  tbody.replaceChildren();
+  if (accounts.length && !list.length) emptyRow(tbody, 9, 'No accounts match');
+  for (const a of list) {
+    const tr = el('tr');
+    const who = el('td', 'acct-cell');
+    who.append(el('span', 'strong', `@${a.handle}`), el('span', 'sub mono', a.email));
+    const via = el('td');
+    via.append(el('span', `via ${a.via}`, VIA_NAMES[a.via] ?? a.via));
+    tr.append(
+      who,
+      via,
+      el('td', 'nowrap sub', FROM_NAMES[a.from] ?? (a.from ? label(a.from) : '–')),
+      el('td', 'nowrap', when(a.createdAt)),
+      el('td', 'nowrap', ago(a.lastLogin)),
+      el('td', 'num', fmt(a.logins)),
+      el('td', 'num', fmt(a.games)),
+      el('td', 'num strong', a.games ? fmt(a.best) : '–'),
+      el('td', 'num', a.games ? fmt(a.avg) : '–'),
+    );
+    tbody.append(tr);
+  }
+}
+$<HTMLInputElement>('a-search').addEventListener('input', (e) => {
+  aQuery = (e.target as HTMLInputElement).value.trim();
+  renderAccounts();
+});
+sortHeaders<ASort>('asort', () => aSort, (s) => (aSort = s), ['handle'], renderAccounts);
+
 // ───────────────────────── render everything
 
 function render() {
   groupPlayers();
   renderOverview();
   renderPlayers();
+  renderAccounts();
   renderGames();
   renderSongs();
+  $('n-accounts').textContent = accounts.length ? fmt(accounts.length) : '';
   $('n-players').textContent = players.length ? fmt(players.length) : '';
   $('n-games').textContent = allGames().length ? fmt(allGames().length) : '';
   $('n-songs').textContent = songsPlayed ? fmt(songsPlayed) : '';

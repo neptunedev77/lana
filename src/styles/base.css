@@ -233,6 +233,10 @@ a:focus-visible {
   opacity: 0.75;
   max-width: 34em;
 }
+.legal a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
 
 /* ───── Home ───── */
 .hero {

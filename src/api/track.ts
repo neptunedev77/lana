@@ -4,7 +4,7 @@
  */
 import type { RoundResult } from '../../shared/types.ts';
 
-type EventType = 'visit' | 'play' | 'again' | 'quit' | 'leave' | 'save' | 'share' | 'audio_error';
+type EventType = 'visit' | 'play' | 'again' | 'quit' | 'leave' | 'save' | 'share' | 'audio_error' | 'invite_shown' | 'invite_yes' | 'invite_no' | 'chip_click' | 'login_click';
 type Who = { kind: 'guest'; name: string } | { kind: 'account'; handle: string };
 
 /** A random id for this browser, so unique and returning players can be counted without knowing who they are. */
