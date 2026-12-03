@@ -1463,6 +1463,21 @@ a:focus-visible {
   text-decoration-color: rgb(171 152 141 / 0.4);
   text-underline-offset: 3px;
 }
+/* Sign out: a soft red pill, easy to find but not shouting. */
+.link.danger {
+  margin-left: 2px;
+  padding: 3px 11px;
+  color: #ea8696;
+  text-decoration: none;
+  background: rgb(184 48 74 / 0.14);
+  border: 1px solid rgb(234 134 150 / 0.4);
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+.link.danger:hover {
+  color: #f6b0bb;
+  background: rgb(184 48 74 / 0.26);
+  border-color: rgb(234 134 150 / 0.7);
+}
 .link.strong {
   color: var(--candle);
   text-decoration-color: rgb(232 176 98 / 0.45);
