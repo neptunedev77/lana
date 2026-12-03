@@ -1192,8 +1192,8 @@ a:focus-visible {
 }
 .final-list li {
   display: grid;
-  grid-template-columns: 36px 1fr auto;
-  gap: 8px;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 10px;
   align-items: center;
 }
 .final-list .cover-slot {
@@ -1217,8 +1217,14 @@ a:focus-visible {
   color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.final-list .t a:hover {
+  color: var(--text);
 }
 .final-list .p {
+  padding-left: 4px;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 15px;
@@ -2454,14 +2460,6 @@ a:focus-visible {
   display: none;
 }
 
-  /* The card already lists the songs; each round linked to Apple Music as it was played. */
-  .final-list {
-    display: none;
-  }
-.auth-back[hidden] {
-  display: none;
-}
-
 /* Results. Wide screens: recap and the song list side by side, centred.
    Phones: the recap fills the panel; the songs hide behind "The 5 songs", in a compact list. */
 .final-body {
@@ -2470,6 +2468,9 @@ a:focus-visible {
 }
 .final-list {
   flex: 0 1 300px;
+}
+.recap-preview {
+  max-height: 340px;
 }
 .songs-toggle {
   display: none;
