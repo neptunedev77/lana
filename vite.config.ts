@@ -58,6 +58,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,
+    // The game, plus the owner-only stats page at /admin.
+    rollupOptions: { input: { main: 'index.html', admin: 'admin.html' } },
   },
   server: { host: true },
 });

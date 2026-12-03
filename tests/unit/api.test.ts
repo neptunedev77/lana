@@ -259,3 +259,25 @@ describe('play stats', () => {
     expect(await redis().lrange(gamesKey(day()), 0, -1)).toEqual([]);
   });
 });
+
+describe('admin stats', () => {
+  it('needs the admin key, then returns counters and games', async () => {
+    const { GET: admin } = await import('../../api/admin.ts');
+    const get = (key: string) =>
+      admin(new Request('http://localhost/api/admin?days=2', { headers: { authorization: `Bearer ${key}`, 'x-forwarded-for': '10.9.9.9' } }));
+    delete process.env.LANA_ADMIN_KEY;
+    expect((await get('anything')).status).toBe(404); // not set up: the endpoint doesn't exist
+    process.env.LANA_ADMIN_KEY = 'a-long-admin-key-123';
+    try {
+      expect((await get('wrong-key-wrong-key')).status).toBe(401);
+      await trackApi(req('track', { kind: 'event', type: 'visit', deviceId: 'abc12345-device', source: 'reddit', device: 'mobile' }));
+      const res = await get('a-long-admin-key-123');
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as { days: { day: string; stats: Record<string, number>; visitors: number; games: unknown[] }[] };
+      expect(data.days).toHaveLength(2);
+      expect(data.days[0]).toMatchObject({ day: day(), visitors: 1, stats: { visit: 1, 'src:reddit': 1 }, games: [] });
+    } finally {
+      delete process.env.LANA_ADMIN_KEY;
+    }
+  });
+});

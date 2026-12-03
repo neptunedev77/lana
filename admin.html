@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#1b1216" />
+    <title>lana · stats</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="top">
+        <h1>lana <span>stats</span></h1>
+        <div class="controls" id="controls" hidden>
+          <div class="seg" role="tablist" aria-label="Range">
+            <button type="button" data-range="today" aria-selected="true">Today</button>
+            <button type="button" data-range="yesterday" aria-selected="false">Yesterday</button>
+            <button type="button" data-range="7" aria-selected="false">7 days</button>
+            <button type="button" data-range="30" aria-selected="false">30 days</button>
+          </div>
+          <button type="button" class="ghost" id="refresh">Refresh</button>
+          <button type="button" class="ghost" id="signout">Sign out</button>
+        </div>
+      </header>
+
+      <form class="gate card" id="gate" hidden>
+        <h2>Admin key</h2>
+        <p>The <code>LANA_ADMIN_KEY</code> value from Vercel.</p>
+        <input id="key" type="password" autocomplete="current-password" placeholder="Key" aria-label="Admin key" />
+        <button type="submit">Open</button>
+        <p class="err" id="gate-err" role="alert"></p>
+      </form>
+
+      <p class="note" id="status" role="status"></p>
+
+      <section id="dash" hidden>
+        <div class="tiles" id="tiles"></div>
+
+        <div class="grid">
+          <article class="card">
+            <h2>Where people stop</h2>
+            <p class="sub">Quit from the pause menu or closed the page, by round</p>
+            <div class="bars" id="drop"></div>
+          </article>
+          <article class="card">
+            <h2>Where they came from</h2>
+            <p class="sub">Visits by source</p>
+            <div class="bars" id="sources"></div>
+          </article>
+          <article class="card">
+            <h2>Countries</h2>
+            <p class="sub">Visits</p>
+            <div class="bars" id="countries"></div>
+          </article>
+          <article class="card">
+            <h2>Scores</h2>
+            <p class="sub">Finished games by score</p>
+            <div class="bars" id="scores"></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <h2>Songs</h2>
+          <p class="sub">Hardest first: average accuracy across finished games</p>
+          <div class="table-wrap">
+            <table id="songs">
+              <thead><tr><th>Song</th><th class="num">Played</th><th class="num">Avg accuracy</th><th class="num">Perfect (≥98%)</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="games-head">
+            <div>
+              <h2>Games</h2>
+              <p class="sub" id="games-sub"></p>
+            </div>
+            <div class="games-tools">
+              <input id="search" type="search" placeholder="Search name, country, IP…" aria-label="Search games" />
+              <button type="button" class="ghost" id="csv">Export CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="games">
+              <thead>
+                <tr>
+                  <th><button type="button" data-sort="at">When</button></th>
+                  <th><button type="button" data-sort="name">Name</button></th>
+                  <th class="num"><button type="button" data-sort="total">Score</button></th>
+                  <th>Country</th>
+                  <th>Device</th>
+                  <th>Source</th>
+                  <th>IP</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="sub" id="games-empty" hidden>No finished games in this range yet.</p>
+        </article>
+      </section>
+    </main>
+    <script type="module" src="/src/admin/main.ts"></script>
+  </body>
+</html>
