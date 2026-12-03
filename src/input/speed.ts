@@ -34,4 +34,14 @@ export class Speed {
     this.relative = n;
     this.onChange();
   }
+
+  /**
+   * One step up or down, landing on a grid of `step`-sized marks counted from the true speed.
+   * After a drag the first step may be shorter, but enough steps always reach the right speed exactly.
+   */
+  nudge(dir: 1 | -1, step: number) {
+    const k = this.semitones / step;
+    const next = dir > 0 ? Math.floor(k + 1e-6) + 1 : Math.ceil(k - 1e-6) - 1;
+    this.setRelative(next * step - this.startOffset);
+  }
 }

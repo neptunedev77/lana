@@ -461,6 +461,63 @@ a:focus-visible {
   margin-left: -6px;
 }
 
+/* The fader with a small nudge arrow above and below it. */
+.fader-col {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+}
+.fader-col .fader {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.nudge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px; /* as wide as the fader, so it's an easy thumb target */
+  height: 30px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgb(196 154 94 / 0.16);
+  background: #1f1619;
+  color: rgb(236 220 197 / 0.7);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.15s var(--spring),
+    background-color 0.15s,
+    color 0.15s;
+}
+.nudge svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nudge:hover {
+  background: #2a1e22;
+  color: var(--text);
+}
+.nudge:active {
+  transform: scale(0.94);
+  background: #33252a;
+  color: var(--candle);
+}
+.nudge:focus-visible {
+  outline: 2px solid var(--candle);
+  outline-offset: 2px;
+}
+
 /* Fader: a quiet dark panel, tick marks on both sides, a small cap with one cream line.
    Flat colours, nothing glows. The ticks are relative to the start, so they give no hint. */
 .fader {
@@ -830,7 +887,9 @@ a:focus-visible {
   visibility: visible;
 }
 #game[data-phase='result'] .lock,
-#game[data-phase='revealing'] .lock {
+#game[data-phase='revealing'] .lock,
+#game[data-phase='result'] .nudge,
+#game[data-phase='revealing'] .nudge {
   opacity: 0.35;
 }
 /* Result: a ticket stub per round, with a letter grade and the big accuracy number. */

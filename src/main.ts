@@ -22,7 +22,7 @@ import { engine } from './audio/engine.ts';
 import { prefetch, sourceFor } from './audio/sources.ts';
 import { bindFader, renderFader } from './input/fader.ts';
 import { FADER_RANGE_ST } from '../shared/difficulty.ts';
-import { bindKeyboard } from './input/keyboard.ts';
+import { bindKeyboard, STEP as NUDGE_ST } from './input/keyboard.ts';
 import { Speed } from './input/speed.ts';
 import { type CoverImage, ensureCover, placeCover, warmCovers } from './render/covers.ts';
 import { recapBlob, renderRecap } from './render/recap.ts';
@@ -155,6 +155,12 @@ bindFader(ui.fader, {
   enabled: () => speed.enabled,
 });
 bindKeyboard(speed, () => lockIn());
+// The small arrows above and below the fader: the same quarter-semitone step as the arrow keys,
+// so phones can fine-tune too. The steps line up with the true speed, so 100% is reachable by tapping;
+// knowing when to stop is still down to the ear.
+for (const [id, dir] of [['nudge-up', 1], ['nudge-down', -1]] as const) {
+  $(id).addEventListener('click', () => speed.nudge(dir, NUDGE_ST));
+}
 
 // ───────────────────────── home
 function renderHome() {

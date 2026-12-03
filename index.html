@@ -88,12 +88,16 @@
 
         <div class="stage">
           <div class="slot slot-game"></div>
-          <div class="fader" id="fader" role="slider" tabindex="0" aria-label="Speed" aria-valuetext="relative speed">
-            <span class="fader-end top" aria-hidden="true">faster <b>♯</b></span>
-            <div class="fader-track"></div>
-            <i class="fader-start l" aria-hidden="true"></i><i class="fader-start r" aria-hidden="true"></i>
-            <div class="fader-handle" id="fader-handle"></div>
-            <span class="fader-end bottom" aria-hidden="true">slower <b>♭</b></span>
+          <div class="fader-col">
+            <button class="nudge" id="nudge-up" type="button" aria-label="A touch faster" title="A touch faster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14.5 5-5 5 5" /></svg></button>
+            <div class="fader" id="fader" role="slider" tabindex="0" aria-label="Speed" aria-valuetext="relative speed">
+              <span class="fader-end top" aria-hidden="true">faster <b>♯</b></span>
+              <div class="fader-track"></div>
+              <i class="fader-start l" aria-hidden="true"></i><i class="fader-start r" aria-hidden="true"></i>
+              <div class="fader-handle" id="fader-handle"></div>
+              <span class="fader-end bottom" aria-hidden="true">slower <b>♭</b></span>
+            </div>
+            <button class="nudge" id="nudge-down" type="button" aria-label="A touch slower" title="A touch slower"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9.5 5 5 5-5" /></svg></button>
           </div>
         </div>
 
@@ -387,7 +391,7 @@
           <h2 id="how-title">How to play</h2>
           <ol class="steps">
             <li><span>1</span><p><strong>Listen.</strong> The record plays at the wrong speed.</p></li>
-            <li><span>2</span><p><strong>Adjust.</strong> Slide the fader until it sounds right.</p></li>
+            <li><span>2</span><p><strong>Adjust.</strong> Slide the fader until it sounds right. The small arrows fine-tune it.</p></li>
             <li><span>3</span><p><strong>Lock it in.</strong> When it sounds right, lock it in. Five songs, one score.</p></li>
           </ol>
           <button class="btn primary big" type="button" id="how-close">Got it</button>
