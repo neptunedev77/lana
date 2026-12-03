@@ -3205,3 +3205,34 @@ a:focus-visible {
     animation: none;
   }
 }
+
+/* ───── Sign out? (a small sheet) ───── */
+.sheet.signout {
+  gap: 14px;
+}
+.sheet.signout h2 {
+  font-size: 24px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.signout-lead {
+  margin-top: -4px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.sheet.signout .row {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+.sheet.signout .row .btn {
+  flex: 1;
+}
+.btn.danger {
+  border-color: rgb(234 134 150 / 0.35);
+  background: #7e2437;
+  color: #fbe6e9;
+}
+.btn.danger:hover {
+  background: #93293f;
+}

@@ -528,12 +528,32 @@ function linkButton(text: string, onClick: () => void, extra = '') {
   return b;
 }
 
-/** Signing out is one tap away on home, so it asks first, right there in the same line. */
-function askSignOut() {
-  const yes = linkButton('Sign out', () => void account.logout(), 'danger');
-  el.who.replaceChildren('Sure? ', yes, ' · ', linkButton('Cancel', () => renderWho()));
-  yes.focus();
+/** Signing out is one tap away on home, so a small sheet asks first. */
+const signout = {
+  wrap: $('signout'),
+  handle: $('signout-handle'),
+  yes: $<HTMLButtonElement>('signout-yes'),
+  cancel: $<HTMLButtonElement>('signout-cancel'),
+};
+function closeSignOut() {
+  signout.wrap.hidden = true;
 }
+function askSignOut(handle: string) {
+  signout.handle.textContent = `@${handle}`;
+  signout.wrap.hidden = false;
+  signout.cancel.focus();
+}
+signout.cancel.addEventListener('click', closeSignOut);
+signout.yes.addEventListener('click', () => {
+  closeSignOut();
+  void account.logout();
+});
+signout.wrap.addEventListener('click', (e) => {
+  if (e.target === signout.wrap) closeSignOut();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !signout.wrap.hidden) closeSignOut();
+});
 
 export function renderWho() {
   const who = account.who;
@@ -547,7 +567,7 @@ export function renderWho() {
     if (ACCOUNTS) el.who.append('Have an account? ', login());
     return;
   }
-  if (who.kind === 'account') el.who.append('Playing as ', at(who.handle), ' · ', linkButton('Sign out', () => askSignOut(), 'danger'));
+  if (who.kind === 'account') el.who.append('Playing as ', at(who.handle), ' · ', linkButton('Sign out', () => askSignOut(who.handle), 'danger'));
   else {
     const b = document.createElement('b');
     b.textContent = who.name;

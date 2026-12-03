@@ -34,6 +34,8 @@ export interface Player {
   best: number;
   createdAt: number;
   lastLogin: number;
+  /** When their newest saved game was played (0: none yet, or saved before this was kept). */
+  lastPlayed: number;
   logins: number;
   games: number;
   rounds: number;
@@ -82,6 +84,7 @@ export async function getPlayer(id: string): Promise<Player | null> {
     best: num(h.best),
     createdAt: num(h.createdAt),
     lastLogin: num(h.lastLogin) || num(h.createdAt),
+    lastPlayed: num(h.lastPlayed),
     logins: num(h.logins),
     games: num(h.games),
     rounds: num(h.rounds),
@@ -120,7 +123,7 @@ export async function createPlayer(handle: string, email: string, via: SignInVia
   const t = String(createdAt);
   await r.hset(pkey(id), { handle, email, via, from, best: '0', createdAt: t, lastLogin: t, logins: '1', games: '0', rounds: '0', perfects: '0', pointsSum: '0' });
   await r.zaddGt(ACCOUNTS, createdAt, id);
-  return { id, handle, email, via, from, best: 0, createdAt, lastLogin: createdAt, logins: 1, games: 0, rounds: 0, perfects: 0, pointsSum: 0, bestGuess: null, worstGuess: null };
+  return { id, handle, email, via, from, best: 0, createdAt, lastLogin: createdAt, lastPlayed: 0, logins: 1, games: 0, rounds: 0, perfects: 0, pointsSum: 0, bestGuess: null, worstGuess: null };
 }
 
 /** A returning player signed in: when, and how many times. */
@@ -140,7 +143,14 @@ export function maskEmail(email: string) {
 /** The newest accounts first, for the admin (emails masked). */
 export async function listAccounts(limit = 1000) {
   const ids = await redis().zrevrange(ACCOUNTS, 0, limit - 1);
-  const all = await Promise.all(ids.map(({ member }) => getPlayer(member)));
+  const all = await Promise.all(
+    ids.map(async ({ member }) => {
+      const p = await getPlayer(member);
+      // Accounts from before lastPlayed was kept: their newest game in the history.
+      if (p && !p.lastPlayed && p.games) p.lastPlayed = (await history(p.id, 1))[0]?.at ?? 0;
+      return p;
+    }),
+  );
   return all.flatMap((p) =>
     p
       ? [
@@ -151,6 +161,7 @@ export async function listAccounts(limit = 1000) {
             from: p.from,
             createdAt: p.createdAt,
             lastLogin: p.lastLogin,
+            lastPlayed: p.lastPlayed,
             logins: p.logins,
             games: p.games,
             best: p.best,
@@ -171,6 +182,7 @@ export async function recordGame(p: Player, game: GameRecord, perfects: number):
     rounds: p.rounds + game.rounds.length,
     perfects: p.perfects + perfects,
     pointsSum: p.pointsSum + game.total,
+    lastPlayed: Math.max(p.lastPlayed, game.at),
   };
   for (const g of game.rounds) {
     if (!next.bestGuess || g.pct > next.bestGuess.pct) next.bestGuess = g;
@@ -183,6 +195,7 @@ export async function recordGame(p: Player, game: GameRecord, perfects: number):
     rounds: String(next.rounds),
     perfects: String(next.perfects),
     pointsSum: String(next.pointsSum),
+    lastPlayed: String(next.lastPlayed),
     ...(next.bestGuess ? { bestGuess: JSON.stringify(next.bestGuess) } : {}),
     ...(next.worstGuess ? { worstGuess: JSON.stringify(next.worstGuess) } : {}),
   });

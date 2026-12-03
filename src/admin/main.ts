@@ -42,6 +42,7 @@ interface Account {
   from: string;
   createdAt: number;
   lastLogin: number;
+  lastPlayed: number;
   logins: number;
   games: number;
   best: number;
@@ -1165,7 +1166,7 @@ sortHeaders<SSort>('ssort', () => sSort, (s) => (sSort = s), ['title', 'avg'], r
 
 // ───────────────────────── accounts tab
 
-type ASort = 'handle' | 'createdAt' | 'lastLogin' | 'logins' | 'games' | 'best' | 'avg';
+type ASort = 'handle' | 'createdAt' | 'lastLogin' | 'lastPlayed' | 'logins' | 'games' | 'best' | 'avg';
 let aSort: { by: ASort; dir: 1 | -1 } = { by: 'createdAt', dir: -1 };
 let aQuery = '';
 
@@ -1183,7 +1184,7 @@ function renderAccounts() {
   markSort('asort', aSort);
   const tbody = $('accounts').querySelector('tbody')!;
   tbody.replaceChildren();
-  if (accounts.length && !list.length) emptyRow(tbody, 9, 'No accounts match');
+  if (accounts.length && !list.length) emptyRow(tbody, 10, 'No accounts match');
   for (const a of list) {
     const tr = el('tr');
     const who = el('td', 'acct-cell');
@@ -1195,7 +1196,8 @@ function renderAccounts() {
       via,
       el('td', 'nowrap sub', FROM_NAMES[a.from] ?? (a.from ? label(a.from) : '–')),
       el('td', 'nowrap', when(a.createdAt)),
-      el('td', 'nowrap', ago(a.lastLogin)),
+      el('td', 'nowrap', a.lastPlayed ? ago(a.lastPlayed) : '–'),
+      el('td', 'nowrap sub', ago(a.lastLogin)),
       el('td', 'num', fmt(a.logins)),
       el('td', 'num', fmt(a.games)),
       el('td', 'num strong', a.games ? fmt(a.best) : '–'),

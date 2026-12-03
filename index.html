@@ -398,6 +398,19 @@
           <button class="btn primary big" type="button" id="how-close">Got it</button>
         </div>
       </div>
+
+      <!-- Sign out? -->
+      <div class="sheet-wrap" id="signout" hidden>
+        <div class="sheet card signout" role="alertdialog" aria-labelledby="signout-title" aria-describedby="signout-lead">
+          <span class="grabber" aria-hidden="true"></span>
+          <h2 id="signout-title">Sign out of <span id="signout-handle"></span>?</h2>
+          <p class="signout-lead" id="signout-lead">Your scores stay saved. Log back in anytime.</p>
+          <div class="row">
+            <button class="btn ghost" type="button" id="signout-cancel">Cancel</button>
+            <button class="btn danger" type="button" id="signout-yes">Sign out</button>
+          </div>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
