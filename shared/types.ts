@@ -31,6 +31,8 @@ export interface RoundSpec {
 
 export interface GameSpec {
   gameToken: string | null;
+  /** The id of this game's share link (/r/<id>); none for a game made offline. */
+  shareId?: string | null;
   rounds: RoundSpec[];
   spares: string[];
 }
@@ -42,4 +44,12 @@ export interface RoundResult {
   durationMs: number;
   pct: number;
   points: number;
+}
+
+/** A shared results card, as /api/share returns it. Points and grades are worked out again from finalRatio. */
+export interface SharedCard {
+  player: { kind: 'guest'; name: string } | { kind: 'account'; handle: string };
+  total: number;
+  at: number;
+  rounds: { songId: string; finalRatio: number; durationMs: number }[];
 }

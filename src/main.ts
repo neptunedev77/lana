@@ -11,13 +11,13 @@ import './styles/tokens.css';
 import './styles/base.css';
 
 import { accuracy, points, rankTitle, ROUND_SECONDS, ROUNDS, roundGrade, roundVerdict } from '../shared/scoring.ts';
-import type { GameSpec, RoundResult } from '../shared/types.ts';
-import { newGame } from './api/client.ts';
-import { account, ApiError, invite, pending, pendingFrom, type PendingScore, submitScore } from './api/account.ts';
+import type { GameSpec, RoundResult, Song } from '../shared/types.ts';
+import { fetchCard, newGame, sendCard } from './api/client.ts';
+import { account, ApiError, invite, pending, pendingFrom, type PendingScore, placeOf, submitScore } from './api/account.ts';
 import { invalidateBoards, nav, openAuth, openBoard, renderWho } from './screens/account.ts';
 import { handleFromPath, renderProfile } from './screens/profile.ts';
 import { ACCOUNTS } from './features.ts';
-import { track, trackGame } from './api/track.ts';
+import { type InviteVariant, track, trackGame } from './api/track.ts';
 import { engine } from './audio/engine.ts';
 import { prefetch, sourceFor } from './audio/sources.ts';
 import { bindFader, renderFader } from './input/fader.ts';
@@ -91,6 +91,7 @@ const ui = {
   recapImg: $<HTMLImageElement>('recap-img'),
   recapClose: $<HTMLButtonElement>('recap-close'),
   modalSave: $<HTMLButtonElement>('modal-save'),
+  modalPlay: $<HTMLButtonElement>('modal-play'),
 };
 
 // ───────────────────────── render objects
@@ -147,6 +148,11 @@ function go(next: Phase): boolean {
 // ───────────────────────── speed → audio + visuals
 speed.onChange = () => {
   engine.setRatio(speed.ratio);
+  // Only the player moves the speed while a round is playing (fader, arrows or keys).
+  if (phase === 'playing' && roundIdx === 0 && !funnel.touched) {
+    funnel.touched = true;
+    track('r1_touch');
+  }
 };
 bindFader(ui.fader, {
   range: FADER_RANGE_ST,
@@ -227,11 +233,15 @@ function prepareNextGame() {
   nextGame.catch(() => (nextGame = null));
 }
 
+/** How far this game got into round 1, so each step is counted once (see the admin's "Round 1" card). */
+const funnel = { heard: false, touched: false };
+
 async function startGame() {
   if (phase !== 'home' && phase !== 'final' && phase !== 'profile') return;
   engine.unlock(); // inside the tap (spec §7.1)
   if (!go('loading')) return;
   track('play');
+  funnel.heard = funnel.touched = false;
   const seq = ++gameSeq;
   ui.play.disabled = true;
   ui.homeHint.textContent = '';
@@ -299,6 +309,7 @@ function preload(i: number) {
 async function startRound(i: number) {
   const game = store.game!;
   if (!go('intro')) return;
+  if (i === 1) track('r2_start');
   const seq = gameSeq;
   roundIdx = i;
   game.round = i;
@@ -379,6 +390,7 @@ function lockIn() {
   };
   game.results[roundIdx] = result;
   total += result.points;
+  if (roundIdx === 0) track('r1_lock');
   go('revealing');
   ui.lock.textContent = 'Locked in';
   engine.setRatio(finalRatio);
@@ -460,6 +472,9 @@ async function showFinal() {
   const token = game.spec.gameToken;
   submission = token ? pendingFrom(token, game.results) : null;
   if (token) trackGame(token, game.results, account.who);
+  // Share sends a link to this card (/r/<id>); a game made offline has none.
+  ui.share.hidden = !(token && game.spec.shareId);
+  ui.share.textContent = 'Share link';
   ui.finalSignin.hidden = ui.finalRetry.hidden = true;
   inviteCard.hidden = true;
   if (!ACCOUNTS) setStatus('Leaderboard coming soon');
@@ -467,10 +482,7 @@ async function showFinal() {
   else if (!account.player) {
     // A guest: the invite to keep their scores after the 2nd game, then every 5 (never after the 1st).
     setStatus('Guest game – not on the leaderboard');
-    if (invite.countGame()) {
-      inviteCard.hidden = false;
-      track('invite_shown');
-    }
+    if (invite.countGame()) void showInvite(total, gameSeq);
     else ui.finalSignin.hidden = false;
   } else void sendScore();
   // Per-round list (built once per game; the list is the only dynamic DOM here).
@@ -540,7 +552,6 @@ async function drawRecap() {
   recapFile = new File([blob], 'lana-recap.png', { type: 'image/png' });
   if (ui.recapImg.src.startsWith('blob:')) URL.revokeObjectURL(ui.recapImg.src);
   ui.recapImg.src = URL.createObjectURL(blob);
-  ui.share.hidden = !(navigator.canShare && navigator.canShare({ files: [recapFile] }));
 }
 
 // ───────────────────────── saving the score
@@ -583,8 +594,39 @@ ui.finalRetry.addEventListener('click', () => void sendScore());
 
 // Signing in from the results: the server moves this device's guest games, this one included, to the account.
 const inviteCard = $('invite');
+let inviteVariant: InviteVariant = 'improve';
+/**
+ * The save invite, with a line about this score: its place on this week's board if that's top 10,
+ * else the share of players it beats, else a gentler "watch yourself improve".
+ */
+async function showInvite(score: number, seq: number) {
+  let v: InviteVariant = 'improve';
+  let title = 'Keep your scores';
+  let sub = 'Watch yourself get better, game by game. Just an email.';
+  try {
+    const p = await placeOf(score);
+    if (p.players && p.rank <= 10) {
+      v = 'rank';
+      title = `${score} would be #${p.rank} this week`;
+      sub = 'Save it to the leaderboard. Just an email.';
+    } else if (p.players >= 5 && p.beats >= 30) {
+      v = 'beats';
+      title = `${score} beats ${p.beats}% of players this week`;
+      sub = 'Save it to the leaderboard. Just an email.';
+    }
+  } catch {
+    /* offline or slow: the gentle line */
+  }
+  if (seq !== gameSeq || phase !== 'final' || account.player) return;
+  inviteVariant = v;
+  $('invite-title').textContent = title;
+  $('invite-sub').textContent = sub;
+  inviteCard.hidden = false;
+  track('invite_shown', undefined, v);
+}
 function signInFromResults(from: 'invite' | 'chip') {
-  track(from === 'invite' ? 'invite_yes' : 'chip_click');
+  if (from === 'invite') track('invite_yes', undefined, inviteVariant);
+  else track('chip_click');
   openAuth({
     start: 'email',
     reason: 'save',
@@ -647,6 +689,7 @@ ui.modalSave.addEventListener('click', () => void saveRecap());
 
 // Recap preview → full-size modal over a dimmed background.
 function openRecap(open: boolean) {
+  if (!open && viewingShared) return showShared(false);
   if (open && !recapFile) return;
   ui.recapModal.hidden = !open;
   if (open) ui.recapClose.focus({ preventScroll: true });
@@ -661,13 +704,107 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !ui.recapModal.hidden) openRecap(false);
 });
 ui.share.addEventListener('click', async () => {
-  if (!recapFile) return;
+  const game = store.game;
+  const id = game?.spec.shareId;
+  const token = game?.spec.gameToken;
+  if (!game || !id || !token) return;
   track('share');
-  try {
-    await navigator.share({ files: [recapFile], text: `I scored ${total} on lana — lana.bleedcode.space` });
-  } catch {
-    /* cancelled */
+  // Sent first and not awaited: the share sheet has to open inside the tap (iPhone).
+  sendCard(token, game.results, account.who ?? { kind: 'guest', name: 'Listener' });
+  const url = `${location.origin}/r/${id}`;
+  if (matchMedia('(pointer: coarse)').matches && navigator.share) {
+    try {
+      await navigator.share({ title: 'lana', text: `I scored ${total} on lana 🕯️ Can you beat it?`, url });
+      return;
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return; // closed the sheet
+    }
   }
+  ui.share.textContent = (await copyText(url)) ? 'Link copied' : 'Couldn’t copy';
+  setTimeout(() => (ui.share.textContent = 'Share link'), 1800);
+});
+
+/** Copies text: the Clipboard API, or the old select-and-copy where that's blocked. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const t = document.createElement('textarea');
+    t.value = text;
+    t.setAttribute('readonly', '');
+    t.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+    document.body.appendChild(t);
+    t.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      /* nothing left to try */
+    }
+    t.remove();
+    return ok;
+  }
+}
+
+// ───────────────────────── a shared card (/r/<id>)
+const CARD_PATH = /^\/r\/([A-Za-z0-9_-]{12})\/?$/;
+let viewingShared = false;
+
+/** Someone opened a shared link: their card over home, with Play underneath for a game of your own. */
+async function openSharedCard(id: string) {
+  // The card's frame shows straight away, so the link never seems to land on the wrong page.
+  if (ui.recapImg.src.startsWith('blob:')) URL.revokeObjectURL(ui.recapImg.src);
+  // A blank frame (a 1×1 transparent image) glows in its place until the card is drawn.
+  ui.recapImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  ui.recapImg.alt = '';
+  ui.recapModal.classList.add('is-loading');
+  showShared(true);
+  const card = await fetchCard(id);
+  const songs = card ? card.rounds.map((r) => SONG_BY_ID.get(r.songId)) : [];
+  if (!card || songs.length !== ROUNDS || songs.some((s) => !s)) {
+    ui.recapModal.classList.remove('is-loading');
+    if (viewingShared) showShared(false);
+    return;
+  }
+  track('card_view');
+  const results: RoundResult[] = card.rounds.map((r) => ({
+    songId: r.songId,
+    startOffset: 0,
+    finalRatio: r.finalRatio,
+    durationMs: r.durationMs,
+    pct: accuracy(r.finalRatio),
+    points: points(r.finalRatio),
+  }));
+  const ready = songs as Song[];
+  const cardCovers = await Promise.all(ready.map((s) => ensureCover(s)));
+  const canvas = await renderRecap({ player: card.player, total: card.total, results, songs: ready, covers: cardCovers, date: new Date(card.at) });
+  if (!viewingShared) return; // closed, or they pressed Play meanwhile
+  // Shown as drawn: turning it into an image file first can take seconds on a phone, and nobody saves it here.
+  canvas.className = 'shared-card';
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', `${card.player.kind === 'account' ? `@${card.player.handle}` : card.player.name}’s results card`);
+  ui.recapImg.hidden = true;
+  ui.recapImg.after(canvas);
+  ui.recapModal.classList.remove('is-loading');
+}
+function showShared(on: boolean) {
+  viewingShared = on;
+  ui.modalSave.hidden = on;
+  ui.modalPlay.hidden = !on;
+  ui.recapModal.hidden = !on;
+  if (!on) {
+    ui.recapModal.classList.remove('is-loading');
+    ui.recapModal.querySelector('.shared-card')?.remove();
+    ui.recapImg.hidden = false;
+    ui.recapImg.alt = 'Your recap image';
+    if (CARD_PATH.test(location.pathname)) history.replaceState(null, '', '/');
+  }
+}
+ui.modalPlay.addEventListener('click', () => {
+  track('card_play');
+  showShared(false);
+  ui.play.click();
 });
 ui.again.addEventListener('click', () => {
   track('again');
@@ -904,7 +1041,14 @@ function frame(now: number) {
           void engine.resume();
           if (watchdog.stuckFor > 1.5) pauseForInterruption();
         }
-      } else watchdog.stuckFor = 0;
+      } else {
+        watchdog.stuckFor = 0;
+        // The audio clock moved: the music really is playing.
+        if (roundIdx === 0 && !funnel.heard && ct > 0) {
+          funnel.heard = true;
+          track('r1_heard');
+        }
+      }
       watchdog.last = ct;
     }
   } else if ((phase === 'revealing' || phase === 'result') && game) {
@@ -942,6 +1086,8 @@ async function boot() {
   const landing = handleFromPath(); // opened straight on lana.bleedcode.space/@handle
   if (landing && ACCOUNTS) openProfile(landing, false);
   else if (landing) history.replaceState(null, '', '/'); // profiles aren't live yet
+  const cardId = CARD_PATH.exec(location.pathname)?.[1];
+  if (cardId) void openSharedCard(cardId);
   const fontsReady = Promise.all([
     document.fonts.load("700 40px 'Fraunces Variable'"),
     document.fonts.load('600 16px Literata'),

@@ -826,7 +826,8 @@ a:focus-visible {
   gap: 14px;
   max-height: 100%;
 }
-.recap-modal img {
+.recap-modal img,
+.recap-modal .shared-card {
   display: block;
   height: min(78dvh, calc((100vw - 48px) * 16 / 9));
   aspect-ratio: 9 / 16;
@@ -837,6 +838,28 @@ a:focus-visible {
 .recap-modal .row {
   display: flex;
   gap: 8px;
+}
+.recap-modal img[hidden] {
+  display: none;
+}
+.recap-modal .shared-card {
+  width: auto;
+}
+.recap-modal .row .btn[hidden] {
+  display: none;
+}
+/* A shared card on its way: a soft card-shaped glow until it's drawn. */
+.recap-modal.is-loading img {
+  background: linear-gradient(160deg, #3a2a30, #241a1e);
+  animation: card-wait 1.4s ease-in-out infinite alternate;
+}
+@keyframes card-wait {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0.9;
+  }
 }
 .recap-close {
   position: fixed;

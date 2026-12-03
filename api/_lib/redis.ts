@@ -25,6 +25,8 @@ export interface Store {
   zscore(key: string, member: string): Promise<number | null>;
   /** 0-based rank, highest score first. */
   zrevrank(key: string, member: string): Promise<number | null>;
+  /** How many members score strictly above `score`, and how many there are in all. */
+  zabove(key: string, score: number): Promise<{ above: number; total: number }>;
   /** Top entries, highest first. */
   zrevrange(key: string, start: number, stop: number): Promise<{ member: string; score: number }[]>;
   /** LPUSH then LTRIM to the newest `keep` items. */
@@ -104,6 +106,10 @@ class UpstashStore implements Store {
   }
   async zrevrank(key: string, member: string) {
     return this.cmd<number | null>('ZREVRANK', key, member);
+  }
+  async zabove(key: string, score: number) {
+    const [above, total] = await Promise.all([this.cmd<number>('ZCOUNT', key, `(${score}`, '+inf'), this.cmd<number>('ZCARD', key)]);
+    return { above: Number(above), total: Number(total) };
   }
   async zrevrange(key: string, start: number, stop: number) {
     const flat = (await this.cmd<string[]>('ZRANGE', key, start, stop, 'REV', 'WITHSCORES')) ?? [];
@@ -216,6 +222,10 @@ export class MemoryStore implements Store {
   async zrevrank(key: string, member: string) {
     const i = this.sorted(key).findIndex(([m]) => m === member);
     return i < 0 ? null : i;
+  }
+  async zabove(key: string, score: number) {
+    const z = [...this.zset(key).values()];
+    return { above: z.filter((v) => v > score).length, total: z.length };
   }
   async zrevrange(key: string, start: number, stop: number) {
     return this.sorted(key)

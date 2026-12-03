@@ -85,6 +85,7 @@
                 </div>
               </div>
               <div class="bars" id="funnel"></div>
+              <p class="sub invite-lines" id="invite-lines" hidden></p>
               <p class="sub warn-line" id="funnel-warn" hidden></p>
             </article>
             <article class="card span-4">
@@ -130,7 +131,23 @@
               <div class="bars" id="sources"></div>
             </article>
 
-            <article class="card span-6">
+            <article class="card span-4">
+              <div class="card-head">
+                <div>
+                  <h2>Round 1</h2>
+                  <p class="sub">How far games get</p>
+                </div>
+                <div class="seg small" role="group" aria-label="Device" id="r1-device">
+                  <button type="button" data-device="all" aria-pressed="true">All</button>
+                  <button type="button" data-device="mobile" aria-pressed="false">Phone</button>
+                  <button type="button" data-device="desktop" aria-pressed="false">Computer</button>
+                </div>
+              </div>
+              <div class="bars" id="r1-funnel"></div>
+              <p class="r1-verdict" id="r1-verdict"></p>
+            </article>
+
+            <article class="card span-4">
               <div class="card-head">
                 <div>
                   <h2>Where people stop</h2>
@@ -140,7 +157,7 @@
               <div class="bars" id="drop"></div>
             </article>
 
-            <article class="card span-6">
+            <article class="card span-4">
               <div class="card-head">
                 <div>
                   <h2>Scores</h2>

@@ -7,8 +7,13 @@ export interface GamePayload {
   gameId: string;
   playerId: string | null;
   rounds: RoundSpec[];
+  /** Songs the client may swap in when one fails to load (older tokens have none). */
+  spares?: string[];
   issuedAt: number;
 }
+
+/** The game's share link id (lana.bleedcode.space/r/<id>): fixed by the game, so the client knows it up front. */
+export const shareIdOf = (gameId: string) => createHmac('sha256', secret()).update(`share:${gameId}`).digest('base64url').slice(0, 12);
 
 const mac = (data: string) => createHmac('sha256', secret()).update(`game:${data}`).digest('base64url');
 

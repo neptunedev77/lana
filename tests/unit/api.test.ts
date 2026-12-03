@@ -11,9 +11,11 @@ import { POST as score } from '../../api/score.ts';
 import { GET as leaderboard } from '../../api/leaderboard.ts';
 import { GET as profile } from '../../api/profile.ts';
 import { POST as trackApi } from '../../api/track.ts';
+import { GET as getShare, POST as postShare } from '../../api/share.ts';
+import { GET as cardPage } from '../../api/card.ts';
 import { redis } from '../../api/_lib/redis.ts';
 import { day, gamesKey, visitorsKey } from '../../api/_lib/stats.ts';
-import { semitonesToRatio } from '../../shared/scoring.ts';
+import { points, semitonesToRatio } from '../../shared/scoring.ts';
 import type { GameSpec } from '../../shared/types.ts';
 
 let ipCounter = 0;
@@ -356,6 +358,89 @@ describe('play stats', () => {
     const results = Array.from({ length: 5 }, () => ({ finalRatio: 1, durationMs: 10_000 }));
     expect((await trackApi(req('track', { kind: 'game', gameToken: 'x.y', results, ...ctx }))).status).toBe(400);
     expect(await redis().lrange(gamesKey(day()), 0, -1)).toEqual([]);
+  });
+  it('counts how far games get into round 1, per device', async () => {
+    for (const type of ['play', 'r1_heard', 'r1_touch']) await trackApi(req('track', { kind: 'event', type, ...ctx }));
+    await trackApi(req('track', { kind: 'event', type: 'play', ...ctx, device: 'desktop' }));
+    expect(await redis().hgetall(`lana:stats:${day()}`)).toMatchObject({
+      play: '2',
+      'play:mobile': '1',
+      'play:desktop': '1',
+      'r1_heard:mobile': '1',
+      'r1_touch:mobile': '1',
+    });
+  });
+
+  it('counts which line the save invite used', async () => {
+    await trackApi(req('track', { kind: 'event', type: 'invite_shown', variant: 'rank', ...ctx }));
+    await trackApi(req('track', { kind: 'event', type: 'invite_yes', variant: 'rank', ...ctx }));
+    await trackApi(req('track', { kind: 'event', type: 'invite_shown', variant: 'nonsense', ...ctx }));
+    expect(await redis().hgetall(`lana:stats:${day()}`)).toMatchObject({ invite_shown: '2', 'invite_shown:rank': '1', 'invite_yes:rank': '1' });
+  });
+});
+
+describe('where a score would land', () => {
+  it("gives a guest's score its place on this week's board", async () => {
+    for (const [h, err] of [['ana', 0], ['bea', 1], ['cid', 2]] as const) await play((await signUp(h)).cookie, err);
+    const totals = (await (await leaderboard(req('leaderboard?board=week'))).json()).rows.map((r: { score: number }) => r.score);
+    const place = async (n: number) => (await leaderboard(req(`leaderboard?board=week&place=${n}`))).json();
+    expect(await place(totals[1] + 1)).toEqual({ rank: 2, beats: 67, players: 3 });
+    expect(await place(totals[1])).toEqual({ rank: 2, beats: 33, players: 3 }); // a tie shares the place
+    expect(await place(0)).toEqual({ rank: 4, beats: 0, players: 3 });
+    expect((await leaderboard(req('leaderboard?board=week&place=9999'))).status).toBe(400);
+  });
+});
+
+describe('shared cards', () => {
+  async function guestGame() {
+    const spec = (await (await game(req('game', { recentSongIds: [] }))).json()) as GameSpec;
+    vi.setSystemTime(Date.now() + 60_000);
+    const results = spec.rounds.map(() => ({ finalRatio: semitonesToRatio(0.3), durationMs: 10_000 }));
+    return { spec, results };
+  }
+
+  it('keeps a checked game as a card under the id the game came with', async () => {
+    const { spec, results } = await guestGame();
+    expect(spec.shareId).toMatch(/^[A-Za-z0-9_-]{12}$/);
+    const songIds = spec.rounds.map((r) => r.songId);
+    songIds[2] = spec.spares[0]; // round 3's song failed to load and a spare took its place
+    songIds[3] = 'not-in-this-game';
+    const res = await postShare(req('share', { gameToken: spec.gameToken, results, songIds, player: { kind: 'guest', name: ' Ana ' } }));
+    expect(await res.json()).toEqual({ id: spec.shareId });
+    const card = await (await getShare(req(`share?id=${spec.shareId}`))).json();
+    expect(card.player).toEqual({ kind: 'guest', name: 'Ana' });
+    expect(card.total).toBe(5 * points(semitonesToRatio(0.3)));
+    expect(card.rounds.map((r: { songId: string }) => r.songId)).toEqual([spec.rounds[0].songId, spec.rounds[1].songId, spec.spares[0], spec.rounds[3].songId, spec.rounds[4].songId]);
+  });
+
+  it('names an account from its session, never from the request', async () => {
+    const { cookie } = await signUp('ana');
+    const spec = (await (await game(req('game', { recentSongIds: [] }, cookie))).json()) as GameSpec;
+    vi.setSystemTime(Date.now() + 60_000);
+    const results = spec.rounds.map(() => ({ finalRatio: 1, durationMs: 10_000 }));
+    await postShare(req('share', { gameToken: spec.gameToken, results, player: { kind: 'guest', name: 'Someone' } }, cookie));
+    expect((await (await getShare(req(`share?id=${spec.shareId}`))).json()).player).toEqual({ kind: 'account', handle: 'ana' });
+  });
+
+  it('never changes a card once shared, and refuses made-up games', async () => {
+    const { spec, results } = await guestGame();
+    await postShare(req('share', { gameToken: spec.gameToken, results, player: { kind: 'guest', name: 'Ana' } }));
+    const better = results.map((r) => ({ ...r, finalRatio: 1 }));
+    await postShare(req('share', { gameToken: spec.gameToken, results: better, player: { kind: 'guest', name: 'Ana' } }));
+    expect((await (await getShare(req(`share?id=${spec.shareId}`))).json()).total).toBe(5 * points(semitonesToRatio(0.3)));
+    expect((await postShare(req('share', { gameToken: 'x.y', results, player: { kind: 'guest', name: 'Ana' } }))).status).toBe(400);
+    expect((await getShare(req('share?id=nope'))).status).toBe(404);
+  });
+
+  it('gives link previews the name and score', async () => {
+    const { spec, results } = await guestGame();
+    await postShare(req('share', { gameToken: spec.gameToken, results, player: { kind: 'guest', name: "Ana's" } }));
+    const html = await (await cardPage(req(`card?id=${spec.shareId}`))).text();
+    expect(html).toContain(`<meta property="og:title" content="Ana&#39;s scored ${5 * points(semitonesToRatio(0.3))} on lana" />`);
+    expect(html).toContain(`/api/og?id=${spec.shareId}`);
+    const missing = await cardPage(req('card?id=AAAAAAAAAAAA'));
+    expect(await missing.text()).toContain('/og.png');
+    expect(missing.headers.get('cache-control')).toBe('no-store');
   });
 });
 

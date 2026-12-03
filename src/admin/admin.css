@@ -85,6 +85,28 @@ h2 {
   color: var(--text);
   box-shadow: var(--inner-light);
 }
+.seg.small button {
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+.invite-lines {
+  margin: 12px 0 0;
+}
+.invite-lines b {
+  color: var(--text);
+  font-weight: 600;
+}
+/* Round 1: one line under the bars saying where most games stop. */
+.r1-verdict {
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.r1-verdict b {
+  color: var(--text);
+  font-weight: 600;
+}
 button.ghost {
   border: 1px solid var(--border);
   background: var(--surface);

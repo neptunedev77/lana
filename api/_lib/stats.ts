@@ -4,7 +4,9 @@
  *                                 plus where visits came from (src:*), device:* and country:*, and
  *                                 accounts: acct_new:<email|google>, acct_from:<where>, login:<email|google>,
  *                                 code_sent, code_ok, code_bad, mail_fail, google_fail, claimed_games,
- *                                 and the invite (invite_shown, invite_yes, invite_no, chip_click, login_click).
+ *                                 the invite (invite_shown, invite_yes, invite_no, chip_click, login_click; the first two
+ *                                 also per line shown, invite_shown:rank|beats|improve), and how far games get into
+ *                                 round 1 (play, r1_heard, r1_touch, r1_lock, r2_start, each also per device).
  *  - lana:visitors:<YYYY-MM-DD>  set of anonymous device ids seen that day (SCARD = unique visitors).
  *  - lana:log:games:<YYYY-MM-DD> list of finished games, newest first: name, score, the five rounds,
  *                                 device id, IP, country, device and source.
@@ -17,8 +19,37 @@ const COUNTER_TTL = 400 * 24 * 3600;
 const GAMES_PER_DAY = 20000;
 
 /** Events the client may count. */
-export const EVENTS = ['visit', 'play', 'again', 'quit', 'leave', 'save', 'share', 'audio_error', 'invite_shown', 'invite_yes', 'invite_no', 'chip_click', 'login_click'] as const;
+export const EVENTS = [
+  'visit',
+  'play',
+  'again',
+  'quit',
+  'leave',
+  'save',
+  'share',
+  'audio_error',
+  'invite_shown',
+  'invite_yes',
+  'invite_no',
+  'chip_click',
+  'login_click',
+  // Round 1, step by step (see FUNNEL).
+  'r1_heard',
+  'r1_touch',
+  'r1_lock',
+  'r2_start',
+  // Shared card links: opened, then Play pressed on the card.
+  'card_view',
+  'card_play',
+] as const;
 export type EventType = (typeof EVENTS)[number];
+/**
+ * How far games get into round 1: started → the music actually played → the fader moved → locked in → round 2.
+ * Each is also counted per device (e.g. r1_touch:mobile), so a phone-only problem shows up.
+ */
+export const FUNNEL = ['play', 'r1_heard', 'r1_touch', 'r1_lock', 'r2_start'] as const;
+/** Which line the save invite showed (invite_shown:<variant>, invite_yes:<variant>). */
+export const INVITE_VARIANTS = ['rank', 'beats', 'improve'] as const;
 /** Where a visit came from: a referrer or utm_source, bucketed so the counters stay small. */
 export const SOURCES = ['direct', 'instagram', 'tiktok', 'x', 'facebook', 'whatsapp', 'google', 'youtube', 'reddit', 'bleedcode', 'other'] as const;
 export const DEVICES = ['mobile', 'desktop'] as const;
@@ -58,6 +89,8 @@ export interface EventInput {
   deviceId: string;
   /** 1–5, for quit/leave. */
   round?: number;
+  /** For invite_shown / invite_yes: which line the invite used. */
+  variant?: (typeof INVITE_VARIANTS)[number];
   source: (typeof SOURCES)[number];
   device: (typeof DEVICES)[number];
   country: string;
@@ -66,6 +99,8 @@ export interface EventInput {
 export async function countEvent(e: EventInput, t = Date.now()) {
   const fields: string[] = [e.type];
   if ((e.type === 'quit' || e.type === 'leave') && e.round) fields.push(`${e.type}_r${e.round}`);
+  if ((FUNNEL as readonly string[]).includes(e.type)) fields.push(`${e.type}:${e.device}`);
+  if ((e.type === 'invite_shown' || e.type === 'invite_yes') && e.variant) fields.push(`${e.type}:${e.variant}`);
   if (e.type === 'visit') {
     fields.push(`src:${e.source}`, `device:${e.device}`, `country:${e.country}`);
     if (e.deviceId !== 'none') {

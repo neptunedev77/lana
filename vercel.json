@@ -6,8 +6,17 @@
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
-    { "source": "/@:handle", "destination": "/index.html" }
+    { "source": "/@:handle", "destination": "/index.html" },
+    {
+      "source": "/r/:id",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(?:facebookexternalhit|Facebot|meta-externalagent|Twitterbot|WhatsApp|Discordbot|TelegramBot|Slackbot|LinkedInBot|Applebot|Googlebot|bingbot|redditbot|Pinterest|Snapchat|SkypeUriPreview|Embedly|Iframely|vkShare|Bluesky|Mastodon).*" }],
+      "destination": "/api/card?id=:id"
+    },
+    { "source": "/r/:id", "destination": "/index.html" }
   ],
+  "functions": {
+    "api/og.ts": { "includeFiles": "api/_lib/fonts/**" }
+  },
   "headers": [
     {
       "source": "/covers/(.*)",

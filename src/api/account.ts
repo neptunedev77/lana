@@ -224,6 +224,8 @@ export const invite = {
 export const checkHandle = (h: string) =>
   call<{ handle?: string; valid: boolean; taken: boolean; canRegister?: boolean; message?: string }>(`/api/handle?h=${encodeURIComponent(h)}`, undefined, 5000);
 export const leaderboard = (board: 'week' | 'all') => call<{ board: string; rows: BoardRow[] }>(`/api/leaderboard?board=${board}`);
+/** Where a score would land on this week's board: its place, and the % of players it's above. */
+export const placeOf = (score: number) => call<{ rank: number; beats: number; players: number }>(`/api/leaderboard?board=week&place=${score}`, undefined, 2500);
 export const me = () => call<Me>('/api/me');
 
 // ───────────────────────── score submission (with one pending retry slot)

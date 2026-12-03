@@ -4,7 +4,27 @@
  */
 import type { RoundResult } from '../../shared/types.ts';
 
-type EventType = 'visit' | 'play' | 'again' | 'quit' | 'leave' | 'save' | 'share' | 'audio_error' | 'invite_shown' | 'invite_yes' | 'invite_no' | 'chip_click' | 'login_click';
+type EventType =
+  | 'visit'
+  | 'play'
+  | 'again'
+  | 'quit'
+  | 'leave'
+  | 'save'
+  | 'share'
+  | 'audio_error'
+  | 'invite_shown'
+  | 'invite_yes'
+  | 'invite_no'
+  | 'chip_click'
+  | 'login_click'
+  | 'r1_heard'
+  | 'r1_touch'
+  | 'r1_lock'
+  | 'r2_start'
+  | 'card_view'
+  | 'card_play';
+export type InviteVariant = 'rank' | 'beats' | 'improve';
 type Who = { kind: 'guest'; name: string } | { kind: 'account'; handle: string };
 
 /** A random id for this browser, so unique and returning players can be counted without knowing who they are. */
@@ -79,8 +99,8 @@ function send(payload: Record<string, unknown>) {
   void fetch('/api/track', { method: 'POST', body: data, keepalive: true }).catch(() => {});
 }
 
-export function track(type: EventType, round?: number) {
-  send({ kind: 'event', type, round });
+export function track(type: EventType, round?: number, variant?: InviteVariant) {
+  send({ kind: 'event', type, round, variant });
 }
 
 /** Logs a finished game (the server checks it against the game token, like a leaderboard score). */

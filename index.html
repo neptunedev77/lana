@@ -184,8 +184,8 @@
         <div class="invite" id="invite" hidden>
           <span class="invite-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5h10a1 1 0 0 1 1 1v14.2a.5.5 0 0 1-.8.4L12 16.5l-5.2 3.6a.5.5 0 0 1-.8-.4V5.5a1 1 0 0 1 1-1z" /></svg></span>
           <div class="invite-text">
-            <b>Keep your scores</b>
-            <span>Save your games, join the leaderboard. Just an email.</span>
+            <b id="invite-title">Keep your scores</b>
+            <span id="invite-sub">Save your games, join the leaderboard. Just an email.</span>
           </div>
           <button class="invite-go" type="button" id="invite-yes">Save progress</button>
           <button class="invite-x" type="button" id="invite-no" aria-label="Not now" title="Not now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg></button>
@@ -201,7 +201,7 @@
         <div class="final-actions">
           <div class="row">
             <button class="btn primary" id="save" type="button">Save image</button>
-            <button class="btn" id="share" type="button" hidden>Share</button>
+            <button class="btn" id="share" type="button" hidden>Share link</button>
           </div>
           <p class="hint" id="save-hint" hidden>Long-press the image to save it.</p>
           <div class="row">
@@ -276,6 +276,7 @@
           <img id="recap-img" alt="Your recap image" />
           <div class="row">
             <button class="btn primary" id="modal-save" type="button">Save image</button>
+            <button class="btn primary" id="modal-play" type="button" hidden>Play a game</button>
           </div>
         </div>
       </div>

@@ -1,6 +1,6 @@
 /**
  * POST /api/track: play stats (see _lib/stats.ts for what is kept and for how long).
- *  {kind:'event', type, deviceId, round?, source, device}          → counts one event
+ *  {kind:'event', type, deviceId, round?, variant?, source, device} → counts one event
  *  {kind:'game', gameToken, results, player, deviceId, source, device} → logs one finished game
  * Sent with sendBeacon, so the reply is never read: it's 204 unless the input is bad.
  */
@@ -12,7 +12,7 @@ import { redis } from './_lib/redis.js';
 import { checkGame, roundSummary } from './_lib/results.js';
 import { keepGuestGame } from './_lib/players.js';
 import { isPerfect } from '../shared/scoring.js';
-import { cleanDeviceId, countEvent, countryOf, DEVICES, EVENTS, type EventType, logGame, oneOf, SOURCES } from './_lib/stats.js';
+import { cleanDeviceId, countEvent, countryOf, DEVICES, EVENTS, type EventType, INVITE_VARIANTS, logGame, oneOf, SOURCES } from './_lib/stats.js';
 
 const done = () => new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
 
@@ -36,6 +36,7 @@ export async function POST(req: Request): Promise<Response> {
     kind: string;
     type: string;
     round: number;
+    variant: string;
     gameToken: string;
     results: unknown;
     player: unknown;
@@ -56,7 +57,8 @@ export async function POST(req: Request): Promise<Response> {
     const type = b.type as EventType;
     if (await hit('event', ip)) return fail(429, 'rate', 'Too many events');
     const round = Number.isInteger(b.round) && b.round! >= 1 && b.round! <= 5 ? b.round : undefined;
-    await countEvent({ type, round, ...ctx });
+    const variant = (INVITE_VARIANTS as readonly string[]).includes(b.variant ?? '') ? (b.variant as (typeof INVITE_VARIANTS)[number]) : undefined;
+    await countEvent({ type, round, variant, ...ctx });
     return done();
   }
 

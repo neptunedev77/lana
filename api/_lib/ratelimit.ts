@@ -18,6 +18,8 @@ export const LIMITS = {
   /** Stats: finished games logged and events counted, per IP. */
   logGame: { max: 60, window: 3600 },
   event: { max: 400, window: 3600 },
+  /** Results cards shared, per IP. */
+  share: { max: 60, window: 3600 },
 } as const;
 
 type Kind = keyof typeof LIMITS;

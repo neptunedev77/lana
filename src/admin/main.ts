@@ -702,6 +702,17 @@ function renderAccountCards(made: Account[], games: Game[], prevMade: number | n
     ],
     'Nobody has tried to sign in yet',
   );
+  // Which invite line works: accepted out of shown, per line (counted since the lines were added).
+  const lines = ([['rank', 'Top-10 place'], ['beats', 'Beats %'], ['improve', 'Improve']] as const)
+    .map(([k, name]) => [name, sum(`invite_yes:${k}`), sum(`invite_shown:${k}`)] as const)
+    .filter(([, , shown]) => shown);
+  const linesBox = $('invite-lines');
+  linesBox.hidden = !lines.length;
+  linesBox.replaceChildren('Saved by invite line: ');
+  lines.forEach(([name, yes, shown], i) => {
+    if (i) linesBox.append(' · ');
+    linesBox.append(`${name} `, el('b', '', `${fmt(yes)} of ${fmt(shown)}`));
+  });
   const warn = $('funnel-warn');
   const problems = [
     sum('mail_fail') ? `${fmt(sum('mail_fail'))} email${sum('mail_fail') === 1 ? '' : 's'} failed to send` : '',
@@ -783,6 +794,8 @@ function renderOverview() {
     ['Play again', sum('again')],
     ['Saved', sum('save')],
     ['Shared', sum('share')],
+    ['Shared cards opened', sum('card_view')],
+    ['Played from a shared card', sum('card_play')],
     ['Audio errors', audio, audio ? 'warn' : ''],
   ]);
 
@@ -831,6 +844,7 @@ function renderOverview() {
   }
   bars($('sources'), prefixed('src:').slice(0, 4).map(([k, v]) => [label(k), v]), 'Nothing yet', ' opens');
 
+  renderRound1();
   bars(
     $('drop'),
     [1, 2, 3, 4, 5].map((r) => [`Round ${r}`, sum(`quit_r${r}`) + sum(`leave_r${r}`)] as [string, number]),
@@ -846,6 +860,56 @@ function renderOverview() {
   for (const g of games) buckets[g.total >= 4500 ? 0 : g.total >= 4000 ? 1 : g.total >= 3000 ? 2 : g.total >= 2000 ? 3 : 4][1]++;
   bars($('scores'), buckets, 'No finished games yet');
 }
+
+// ───────────────────────── round 1: how far games get
+const R1_STEPS: [field: string, label: string, leak: string][] = [
+  ['play', 'Started', ''],
+  ['r1_heard', 'Heard the music', 'never hear the music start (sound or loading)'],
+  ['r1_touch', 'Moved the fader', 'hear the song but never move the fader'],
+  ['r1_lock', 'Locked in', 'move the fader but never lock in'],
+  ['r2_start', 'Reached round 2', 'see their first result and leave'],
+];
+let r1Device: 'all' | 'mobile' | 'desktop' = 'all';
+
+function renderRound1() {
+  // Only the per-device counters: they start with this card, so every step counts the same games.
+  const count = (f: string) => (r1Device === 'all' ? sum(`${f}:mobile`) + sum(`${f}:desktop`) : sum(`${f}:${r1Device}`));
+  const n = R1_STEPS.map(([f]) => count(f));
+  const box = $('r1-funnel');
+  const verdict = $('r1-verdict');
+  box.replaceChildren();
+  if (!n[0]) {
+    box.append(el('p', 'sub', 'No games counted yet in this range.'));
+    verdict.textContent = '';
+    return;
+  }
+  // Out of the games started. Steps aren't strictly nested (you can lock in without touching the fader).
+  const share = n.map((v) => Math.min(1, v / n[0]));
+  R1_STEPS.forEach(([, labelText], i) => {
+    const row = el('div', 'bar-row');
+    row.title = `${labelText}: ${fmt(n[i])} of ${fmt(n[0])} games`;
+    const track = el('div', 'bar-track');
+    const fill = el('div', 'bar-fill');
+    fill.style.width = share[i] ? `max(3px, ${share[i] * 100}%)` : '0';
+    track.append(fill);
+    row.append(el('span', 'bar-label', labelText), track, el('span', 'bar-value', `${Math.round(share[i] * 100)}%`));
+    box.append(row);
+  });
+  let worst = 1;
+  for (let i = 2; i < share.length; i++) if (share[i - 1] - share[i] > share[worst - 1] - share[worst]) worst = i;
+  const lost = Math.round((share[worst - 1] - share[worst]) * 100);
+  verdict.replaceChildren();
+  if (lost < 1) verdict.textContent = 'Nobody drops out in round 1.';
+  else verdict.append('Biggest drop: ', el('b', '', `${lost}%`), ` ${R1_STEPS[worst][2]}.`);
+}
+$('r1-device').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-device]');
+  if (!b) return;
+  r1Device = b.dataset.device as typeof r1Device;
+  for (const x of $('r1-device').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+  renderRound1();
+});
+
 $('countries-more').addEventListener('click', () => {
   countriesAll = !countriesAll;
   renderOverview();
