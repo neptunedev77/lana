@@ -1,6 +1,6 @@
 /**
  * /admin: the owner's view of the play stats (see api/admin.ts and api/_lib/stats.ts).
- * Plain DOM; the key is kept in this browser's localStorage after the first sign-in.
+ * Plain DOM. Signing in sets an HttpOnly cookie (90 days), so the password is typed once per device.
  */
 import '@fontsource-variable/fraunces/full.css';
 import '@fontsource/literata/500.css';
@@ -35,7 +35,6 @@ interface Day {
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const KEY = 'lana.adminKey';
 const TITLE = new Map((songs as { id: string; title: string }[]).map((s) => [s.id, s.title]));
 const songTitle = (id: string) => TITLE.get(id) ?? id;
 
@@ -45,28 +44,22 @@ let days: Day[] = [];
 let sort: { by: 'at' | 'name' | 'total'; dir: 1 | -1 } = { by: 'at', dir: -1 };
 let query = '';
 
-// ───────────────────────── loading
-
-function key() {
-  return localStorage.getItem(KEY) ?? '';
-}
+// ───────────────────────── signing in (an HttpOnly cookie the server sets; nothing kept in JS)
 
 async function load() {
   const want = range === 'today' ? 1 : range === 'yesterday' ? 2 : Number(range);
   $('status').textContent = 'Loading…';
   $<HTMLButtonElement>('refresh').disabled = true;
   try {
-    const res = await fetch(`/api/admin?days=${want}`, { headers: { authorization: `Bearer ${key()}` }, cache: 'no-store' });
-    if (res.status === 401 || res.status === 404) {
-      localStorage.removeItem(KEY);
-      return showGate(res.status === 404 ? 'The admin page isn’t set up: add LANA_ADMIN_KEY in Vercel.' : 'Wrong key.');
-    }
+    const res = await fetch(`/api/admin?days=${want}`, { cache: 'no-store', credentials: 'same-origin' });
+    if (res.status === 401) return showGate();
+    if (res.status === 404) return showGate('', true);
     if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? `Error ${res.status}`);
     const data = (await res.json()) as { days: Day[] };
     days = range === 'yesterday' ? data.days.slice(1, 2) : data.days;
     $('status').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · days are UTC`;
     $('gate').hidden = true;
-    $('controls').hidden = $('dash').hidden = false;
+    $('top').hidden = $('controls').hidden = $('dash').hidden = false;
     render();
   } catch (e) {
     $('status').textContent = `Couldn’t load: ${(e as Error).message}`;
@@ -75,23 +68,63 @@ async function load() {
   }
 }
 
-function showGate(error = '') {
-  $('controls').hidden = $('dash').hidden = true;
+function showGate(error = '', unavailable = false) {
+  $('top').hidden = $('controls').hidden = $('dash').hidden = true;
   $('gate').hidden = false;
   $('status').textContent = '';
-  $('gate-err').textContent = error;
-  $<HTMLInputElement>('key').focus();
+  $('gate-err').textContent = unavailable ? 'This page isn’t available.' : error;
+  $<HTMLInputElement>('key').disabled = $<HTMLButtonElement>('gate-go').disabled = unavailable;
+  if (!unavailable) $<HTMLInputElement>('key').focus();
 }
 
-$('gate').addEventListener('submit', (e) => {
+function shake() {
+  const f = $('pw-field');
+  f.classList.remove('shake');
+  void f.offsetWidth;
+  f.classList.add('shake');
+}
+
+$('gate').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const v = $<HTMLInputElement>('key').value.trim();
-  if (!v) return;
-  localStorage.setItem(KEY, v);
-  void load();
+  const input = $<HTMLInputElement>('key');
+  const go = $<HTMLButtonElement>('gate-go');
+  if (!input.value) return input.focus();
+  go.disabled = true;
+  go.textContent = 'Signing in…';
+  $('gate-err').textContent = '';
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: input.value }),
+      credentials: 'same-origin',
+    });
+    if (res.ok) {
+      input.value = '';
+      return void load();
+    }
+    const m = ((await res.json().catch(() => null)) as { message?: string } | null)?.message;
+    $('gate-err').textContent = res.status === 404 ? 'This page isn’t available.' : (m ?? 'Something went wrong');
+    shake();
+    input.select();
+  } catch {
+    $('gate-err').textContent = 'No connection';
+  } finally {
+    go.disabled = false;
+    go.textContent = 'Sign in';
+  }
 });
-$('signout').addEventListener('click', () => {
-  localStorage.removeItem(KEY);
+$('key').addEventListener('input', () => ($('gate-err').textContent = ''));
+$('pw-eye').addEventListener('click', () => {
+  const input = $<HTMLInputElement>('key');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  $('pw-eye').setAttribute('aria-pressed', String(show));
+  $('pw-eye').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  input.focus();
+});
+$('signout').addEventListener('click', async () => {
+  await fetch('/api/admin', { method: 'DELETE', credentials: 'same-origin' }).catch(() => {});
   showGate();
 });
 $('refresh').addEventListener('click', () => void load());
@@ -310,5 +343,4 @@ $('csv').addEventListener('click', () => {
 
 // ───────────────────────── start
 
-if (key()) void load();
-else showGate();
+void load();

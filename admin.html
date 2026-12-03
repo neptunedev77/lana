@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#1b1216" />
-    <title>lana · stats</title>
+    <title>lana</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <main class="wrap">
-      <header class="top">
+      <header class="top" id="top" hidden>
         <h1>lana <span>stats</span></h1>
         <div class="controls" id="controls" hidden>
           <div class="seg" role="tablist" aria-label="Range">
@@ -24,12 +24,21 @@
         </div>
       </header>
 
-      <form class="gate card" id="gate" hidden>
-        <h2>Admin key</h2>
-        <p>The <code>LANA_ADMIN_KEY</code> value from Vercel.</p>
-        <input id="key" type="password" autocomplete="current-password" placeholder="Key" aria-label="Admin key" />
-        <button type="submit">Open</button>
-        <p class="err" id="gate-err" role="alert"></p>
+      <form class="gate" id="gate" hidden>
+        <p class="gate-brand" aria-hidden="true">lana</p>
+        <div class="gate-card">
+          <span class="gate-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg></span>
+          <h2>Private</h2>
+          <p class="sub">Sign in to continue.</p>
+          <input type="text" name="username" autocomplete="username" value="lana-admin" hidden />
+          <label class="pw" id="pw-field">
+            <input id="key" name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required />
+            <button type="button" class="pw-eye" id="pw-eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></svg></button>
+          </label>
+          <button type="submit" class="gate-go" id="gate-go">Sign in</button>
+          <p class="err" id="gate-err" role="alert"></p>
+        </div>
+        <p class="gate-foot">Stays signed in on this device for 90 days.</p>
       </form>
 
       <p class="note" id="status" role="status"></p>

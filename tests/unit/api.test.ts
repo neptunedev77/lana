@@ -260,24 +260,55 @@ describe('play stats', () => {
   });
 });
 
+
 describe('admin stats', () => {
-  it('needs the admin key, then returns counters and games', async () => {
-    const { GET: admin } = await import('../../api/admin.ts');
-    const get = (key: string) =>
-      admin(new Request('http://localhost/api/admin?days=2', { headers: { authorization: `Bearer ${key}`, 'x-forwarded-for': '10.9.9.9' } }));
-    delete process.env.LANA_ADMIN_KEY;
-    expect((await get('anything')).status).toBe(404); // not set up: the endpoint doesn't exist
-    process.env.LANA_ADMIN_KEY = 'a-long-admin-key-123';
-    try {
-      expect((await get('wrong-key-wrong-key')).status).toBe(401);
-      await trackApi(req('track', { kind: 'event', type: 'visit', deviceId: 'abc12345-device', source: 'reddit', device: 'mobile' }));
-      const res = await get('a-long-admin-key-123');
-      expect(res.status).toBe(200);
-      const data = (await res.json()) as { days: { day: string; stats: Record<string, number>; visitors: number; games: unknown[] }[] };
-      expect(data.days).toHaveLength(2);
-      expect(data.days[0]).toMatchObject({ day: day(), visitors: 1, stats: { visit: 1, 'src:reddit': 1 }, games: [] });
-    } finally {
-      delete process.env.LANA_ADMIN_KEY;
-    }
+  const call = async (method: 'GET' | 'POST' | 'DELETE', opts: { body?: unknown; cookie?: string; ip?: string } = {}) => {
+    const mod = await import('../../api/admin.ts');
+    return mod[method](
+      new Request('https://lana.example/api/admin?days=2', {
+        method,
+        headers: { 'content-type': 'application/json', cookie: opts.cookie ?? '', 'x-forwarded-for': opts.ip ?? '10.9.9.9' },
+        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      }),
+    );
+  };
+  afterEach(() => {
+    delete process.env.LANA_ADMIN_PASSWORD;
+  });
+
+  it('does not exist without a password set', async () => {
+    expect((await call('GET')).status).toBe(404);
+    expect((await call('POST', { body: { password: 'anything-at-all' } })).status).toBe(404);
+  });
+
+  it('signs in with the password and remembers it in a cookie', async () => {
+    process.env.LANA_ADMIN_PASSWORD = 'my own password';
+    expect((await call('GET')).status).toBe(401);
+    expect((await call('POST', { body: { password: 'not my password' } })).status).toBe(401);
+    const ok = await call('POST', { body: { password: 'my own password' } });
+    expect(ok.status).toBe(200);
+    const setCookie = ok.headers.get('set-cookie') ?? '';
+    expect(setCookie).toMatch(/HttpOnly/);
+    expect(setCookie).toMatch(/SameSite=Strict/);
+    expect(setCookie).toMatch(/Secure/);
+    const cookie = setCookie.split(';')[0];
+
+    await trackApi(req('track', { kind: 'event', type: 'visit', deviceId: 'abc12345-device', source: 'reddit', device: 'mobile' }));
+    const res = await call('GET', { cookie });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { days: { day: string; stats: Record<string, number>; visitors: number; games: unknown[] }[] };
+    expect(data.days).toHaveLength(2);
+    expect(data.days[0]).toMatchObject({ day: day(), visitors: 1, stats: { visit: 1, 'src:reddit': 1 }, games: [] });
+
+    // A new password signs every browser out.
+    process.env.LANA_ADMIN_PASSWORD = 'a different password';
+    expect((await call('GET', { cookie })).status).toBe(401);
+  });
+
+  it('blocks an IP after too many wrong passwords', async () => {
+    process.env.LANA_ADMIN_PASSWORD = 'my own password';
+    for (let i = 0; i < 30; i++) await call('POST', { body: { password: `guess ${i}` }, ip: '10.7.7.7' });
+    expect((await call('POST', { body: { password: 'my own password' }, ip: '10.7.7.7' })).status).toBe(429);
+    expect((await call('POST', { body: { password: 'my own password' }, ip: '10.7.7.8' })).status).toBe(200);
   });
 });
