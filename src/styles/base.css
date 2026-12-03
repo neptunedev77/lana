@@ -2724,3 +2724,107 @@ a:focus-visible {
     0 2px 6px rgb(0 0 0 / 0.5),
     0 0 0 4px rgb(232 176 98 / 0.35);
 }
+
+/* Sign-in: a short line under the title, the "or" between email and Google, the line under a step. */
+.auth-lead {
+  margin-top: -6px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.auth-lead b {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.auth-alt {
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.auth-alt[hidden],
+.auth-or[hidden],
+.google-slot[hidden] {
+  display: none;
+}
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  margin: -2px 0;
+}
+.auth-or::before,
+.auth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgb(236 220 197 / 0.1);
+}
+.google-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  color-scheme: light;
+}
+
+/* The emailed code shows its digits (a PIN showed dots). */
+#code-boxes span {
+  font: 650 26px var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--text);
+}
+#code-boxes span::after {
+  content: none;
+}
+#code-error {
+  text-align: center;
+  margin-top: -2px;
+}
+
+/* Results: the invite to keep scores, after a guest's 2nd game. Quiet, and easy to say no to. */
+.invite {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: invite-in 0.5s var(--ease) both;
+}
+.invite[hidden] {
+  display: none;
+}
+.invite-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.invite-text b {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 650;
+}
+.invite-text span {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.invite-actions .link {
+  font-size: 14px;
+}
+@keyframes invite-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .invite {
+    animation: none;
+  }
+}

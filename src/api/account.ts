@@ -1,11 +1,13 @@
 /**
  * Who is playing, plus the account and leaderboard calls.
- * Everyone plays as someone: a guest (a name kept on this device) or an account (@handle + PIN).
+ * Everyone plays as someone: a guest (a name kept on this device) or an account (an @handle,
+ * signed in with a code emailed to them or with Google; no passwords).
  * The signed-in account is cached in localStorage so home can greet them before /api/me answers;
  * the session cookie itself is HttpOnly.
  */
 import type { RoundResult } from '../../shared/types.ts';
 import { ACCOUNTS } from '../features.ts';
+import { myDeviceId } from './track.ts';
 
 export interface Player {
   handle: string;
@@ -16,6 +18,9 @@ export interface Me extends Player {
   rankWeek: number | null;
   weekScore: number | null;
 }
+/** Signed in (with how many guest games came along), or a new email that still has to pick an @. */
+export type AuthReply = { status: 'in'; player: Player; claimed: number } | { status: 'new'; ticket: string; email: string };
+
 export interface BoardRow {
   rank: number;
   handle: string;
@@ -110,16 +115,30 @@ export const account = {
     }
   },
 
-  async register(handle: string, pin: string) {
-    const p = await call<Player>('/api/register', { handle, pin });
-    this.set(p);
-    return p;
+  /** Emails a sign-in code. On the local dev server without email, the reply carries it. */
+  sendCode(email: string) {
+    return call<{ sent: true; devCode?: string }>('/api/auth', { step: 'send', email });
   },
 
-  async login(handle: string, pin: string) {
-    const p = await call<Player>('/api/login', { handle, pin });
-    this.set(p);
-    return p;
+  async verifyCode(email: string, code: string) {
+    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'verify', email, code, deviceId: myDeviceId() }));
+  },
+
+  async google(credential: string) {
+    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'google', credential, deviceId: myDeviceId() }));
+  },
+
+  /** A new email picks its @: the account is made, signed in, with this device's guest games. */
+  async claim(ticket: string, handle: string) {
+    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'claim', ticket, handle, deviceId: myDeviceId() }));
+  },
+
+  signedIn(r: AuthReply) {
+    if (r.status === 'in') {
+      this.set(r.player);
+      invite.reset();
+    }
+    return r;
   },
 
   /** The name a guest plays under, remembered on this device. */
@@ -150,6 +169,47 @@ export const account = {
   async logout() {
     this.set(null);
     await call('/api/logout', {}).catch(() => {});
+  },
+};
+
+// ───────────────────────── "save your progress": offered after a guest's 2nd game, never the 1st
+
+const INVITE_KEY = 'lana.invite';
+export const invite = {
+  read(): { games: number; next: number } {
+    try {
+      const v = JSON.parse(localStorage.getItem(INVITE_KEY) ?? 'null') as { games: number; next: number } | null;
+      if (v && Number.isFinite(v.games) && Number.isFinite(v.next)) return v;
+    } catch {
+      /* fall through */
+    }
+    return { games: 0, next: 2 };
+  },
+  write(v: { games: number; next: number }) {
+    try {
+      localStorage.setItem(INVITE_KEY, JSON.stringify(v));
+    } catch {
+      /* private mode */
+    }
+  },
+  /** Counts a finished guest game. True when this one should end with the invite. */
+  countGame(): boolean {
+    const v = this.read();
+    v.games++;
+    this.write(v);
+    return v.games >= v.next;
+  },
+  /** "Not now": ask again three games later. */
+  later() {
+    const v = this.read();
+    this.write({ games: v.games, next: v.games + 3 });
+  },
+  reset() {
+    try {
+      localStorage.removeItem(INVITE_KEY);
+    } catch {
+      /* private mode */
+    }
   },
 };
 

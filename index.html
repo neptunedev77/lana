@@ -172,10 +172,20 @@
           </button>
           <ol class="final-list" id="final-list"></ol>
         </div>
+        <div class="invite card" id="invite" hidden>
+          <div class="invite-text">
+            <b>Keep your scores</b>
+            <span>Save the games you’ve played, get on the leaderboard and have your own profile. Just an email, no password.</span>
+          </div>
+          <div class="invite-actions">
+            <button class="btn primary" type="button" id="invite-yes">Save my progress</button>
+            <button class="link" type="button" id="invite-no">Not now</button>
+          </div>
+        </div>
         <div class="final-save">
           <p class="status" id="final-status"></p>
           <div class="final-save-actions">
-            <button class="link strong" type="button" id="final-signin" hidden>Save it with your @</button>
+            <button class="link strong" type="button" id="final-signin" hidden>Log in to save it</button>
             <button class="link" type="button" id="final-retry" hidden>Try again</button>
             <button class="link" type="button" id="final-board">Leaderboard</button>
           </div>
@@ -262,50 +272,65 @@
         </div>
       </div>
 
-      <!-- WHO'S PLAYING: guest name, or @handle + PIN, one step at a time -->
+      <!-- WHO'S PLAYING: a guest name, or an account (email code or Google, then an @), one step at a time -->
       <div class="sheet-wrap" id="auth" hidden>
         <div class="sheet card auth" role="dialog" aria-labelledby="auth-title">
           <span class="grabber" aria-hidden="true"></span>
           <div class="auth-stage" id="auth-stage">
-            <section class="auth-step" data-step="choose">
+            <form class="auth-step" data-step="guest" id="guest-form" novalidate>
               <div class="step-head">
                 <div class="step-titles">
-                  <h2 id="auth-title">Who’s listening?</h2>
-                </div>
-              </div>
-              <button class="choice" type="button" id="choose-handle">
-                <span class="choice-icon" aria-hidden="true">@</span>
-                <span class="choice-text"><b>Use your @</b><small>Leaderboard, profile, scores saved</small></span>
-                <svg class="choice-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" /></svg>
-              </button>
-              <button class="choice" type="button" id="choose-guest">
-                <span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6" /><path d="M5 19.5c1.2-3.6 4-5.4 7-5.4s5.8 1.8 7 5.4" /></svg></span>
-                <span class="choice-text"><b>Play as a guest</b><small>Just a name, not on the leaderboard</small></span>
-                <svg class="choice-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" /></svg>
-              </button>
-            </section>
-
-            <form class="auth-step" data-step="guest" id="guest-form" novalidate hidden>
-              <div class="step-head">
-                <button class="auth-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
-                <div class="step-titles">
-                  <p class="auth-kicker">playing as a guest</p>
-                  <h2>Your name</h2>
+                  <p class="auth-kicker">before you play</p>
+                  <h2 id="auth-title">Your name</h2>
                 </div>
               </div>
               <input class="auth-input" id="guest-name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name" />
               <p class="auth-msg" id="guest-error" role="alert">It goes on your results card.</p>
               <button class="btn primary big" type="submit">Play</button>
+              <p class="auth-alt" id="guest-alt" hidden>Have an account? <button class="link inline" type="button" id="guest-login">Log in</button></p>
+            </form>
+
+            <form class="auth-step" data-step="email" id="email-form" novalidate hidden>
+              <div class="step-head">
+                <button class="auth-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
+                <div class="step-titles">
+                  <p class="auth-kicker" id="email-kicker">log in or sign up</p>
+                  <h2 id="email-title">Your email</h2>
+                </div>
+              </div>
+              <p class="auth-lead" id="email-lead">We’ll email you a code. No password to remember.</p>
+              <input class="auth-input" id="email-input" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="you@example.com" aria-label="Your email" />
+              <p class="auth-msg" id="email-error" role="alert"></p>
+              <button class="btn primary big" type="submit" id="email-next">Send me a code</button>
+              <div class="auth-or" id="google-or" hidden><span>or</span></div>
+              <div class="google-slot" id="google-slot" hidden></div>
+            </form>
+
+            <form class="auth-step" data-step="code" id="code-form" novalidate hidden>
+              <div class="step-head">
+                <button class="auth-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
+                <div class="step-titles">
+                  <p class="auth-kicker">check your inbox</p>
+                  <h2>Enter the code</h2>
+                </div>
+              </div>
+              <p class="auth-lead">Sent to <b id="code-email">you@example.com</b>. It may take a minute, and check spam too.</p>
+              <label class="pin" id="code-boxes">
+                <input id="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" aria-label="6-digit code" />
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+              </label>
+              <p class="auth-msg" id="code-error" role="alert"></p>
+              <p class="auth-alt"><button class="link inline" type="button" id="code-resend">Send a new code</button></p>
             </form>
 
             <form class="auth-step" data-step="handle" id="handle-form" novalidate hidden>
               <div class="step-head">
-                <button class="auth-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
                 <div class="step-titles">
-                  <p class="auth-kicker">new or returning</p>
-                  <h2>Your @</h2>
+                  <p class="auth-kicker">last step</p>
+                  <h2>Pick your @</h2>
                 </div>
               </div>
+              <p class="auth-lead">Your name on the leaderboard, and your profile’s address.</p>
               <label class="handle-field" id="handle-field">
                 <span class="handle-prefix" aria-hidden="true">lana.bleedcode.space/</span>
                 <span class="handle-at" aria-hidden="true">@</span>
@@ -316,26 +341,11 @@
               <button class="btn primary big" type="submit" id="handle-next" disabled>Continue</button>
             </form>
 
-            <form class="auth-step" data-step="pin" id="pin-form" novalidate hidden>
-              <div class="step-head">
-                <button class="auth-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>
-                <div class="step-titles">
-                  <p class="auth-kicker" id="pin-kicker">@ana</p>
-                  <h2 id="pin-title">Enter your PIN</h2>
-                </div>
-              </div>
-              <label class="pin" id="pin-boxes">
-                <input id="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" aria-label="6-digit PIN" />
-                <span></span><span></span><span></span><span></span><span></span><span></span>
-              </label>
-              <p class="auth-msg" id="pin-error" role="alert"></p>
-            </form>
-
             <section class="auth-step auth-done" data-step="done" hidden>
               <span class="done-seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" /></svg></span>
               <h2 class="done-handle" id="done-handle">@ana</h2>
               <p class="done-url" id="done-url">lana.bleedcode.space/@ana</p>
-              <p class="auth-note">Remember your <strong>@</strong> and <strong>PIN</strong>. They’re how you sign in on another phone, and a PIN can’t be recovered.</p>
+              <p class="auth-note" id="done-note">You’re in. Your scores are saved from now on.</p>
               <button class="btn primary big" type="button" id="done-ok">Let’s play</button>
             </section>
           </div>

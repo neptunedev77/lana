@@ -22,6 +22,9 @@ const deviceId = (() => {
   }
 })();
 
+/** This browser's id, so signing in can bring along the games it played as a guest. */
+export const myDeviceId = () => deviceId;
+
 const SOURCE_HOSTS: [RegExp, string][] = [
   [/(^|\.)instagram\.com$/, 'instagram'],
   [/(^|\.)tiktok\.com$/, 'tiktok'],

@@ -1,39 +1,50 @@
 /**
- * "Who's listening?": the sheet that picks who plays (a guest name, or an @handle + 6-digit PIN),
- * one short step at a time; plus the leaderboard sheet and the "Playing as …" line on home.
+ * "Who's listening?": the sheet that picks who plays, one short step at a time.
+ *  - A guest: just a name (the first Play asks for it; nothing else stands in the way).
+ *  - An account: an email gets a 6-digit code (or Google), and a new email then picks its @.
+ *    Signing in brings along the games this device played as a guest.
+ * Also the leaderboard sheet and the "Playing as …" line on home.
  */
-import { cleanHandle, validateGuestName, validateHandle, validatePin } from '../../shared/names.ts';
-import { ApiError, account, type BoardRow, checkHandle, leaderboard, me, type Me } from '../api/account.ts';
+import { cleanHandle, validateEmail, validateGuestName, validateHandle } from '../../shared/names.ts';
+import { ApiError, account, type AuthReply, type BoardRow, checkHandle, leaderboard, me, type Me } from '../api/account.ts';
 import { ACCOUNTS } from '../features.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-type Step = 'choose' | 'guest' | 'handle' | 'pin' | 'done';
-type PinMode = 'login' | 'new' | 'confirm';
+type Step = 'guest' | 'email' | 'code' | 'handle' | 'done';
 
 const el = {
   wrap: $('auth'),
   stage: $('auth-stage'),
-  backs: [...document.querySelectorAll<HTMLButtonElement>('#auth .auth-back')],
   steps: [...document.querySelectorAll<HTMLElement>('#auth .auth-step')],
-  chooseHandle: $<HTMLButtonElement>('choose-handle'),
-  chooseGuest: $<HTMLButtonElement>('choose-guest'),
   guestForm: $<HTMLFormElement>('guest-form'),
   guestName: $<HTMLInputElement>('guest-name'),
   guestError: $('guest-error'),
+  guestAlt: $('guest-alt'),
+  guestLogin: $<HTMLButtonElement>('guest-login'),
+  emailForm: $<HTMLFormElement>('email-form'),
+  emailKicker: $('email-kicker'),
+  emailTitle: $('email-title'),
+  emailLead: $('email-lead'),
+  emailInput: $<HTMLInputElement>('email-input'),
+  emailError: $('email-error'),
+  emailNext: $<HTMLButtonElement>('email-next'),
+  googleOr: $('google-or'),
+  googleSlot: $('google-slot'),
+  codeForm: $<HTMLFormElement>('code-form'),
+  codeEmail: $('code-email'),
+  codeBoxes: $('code-boxes'),
+  codeInput: $<HTMLInputElement>('code-input'),
+  codeError: $('code-error'),
+  codeResend: $<HTMLButtonElement>('code-resend'),
   handleForm: $<HTMLFormElement>('handle-form'),
   handleField: $('handle-field'),
   handleInput: $<HTMLInputElement>('handle-input'),
   handleStatus: $('handle-status'),
   handleNext: $<HTMLButtonElement>('handle-next'),
-  pinForm: $<HTMLFormElement>('pin-form'),
-  pinKicker: $('pin-kicker'),
-  pinTitle: $('pin-title'),
-  pinBoxes: $('pin-boxes'),
-  pinInput: $<HTMLInputElement>('pin-input'),
-  pinError: $('pin-error'),
   doneHandle: $('done-handle'),
   doneUrl: $('done-url'),
+  doneNote: $('done-note'),
   doneOk: $<HTMLButtonElement>('done-ok'),
   who: $('who'),
   board: $('board'),
@@ -48,7 +59,6 @@ const el = {
 const HINT = {
   guest: 'It goes on your results card.',
   handle: 'Letters, numbers, _ and .',
-  pinNew: 'Six digits you’ll remember. It can’t be recovered.',
 };
 type Tone = '' | 'ok' | 'back' | 'error';
 function msg(node: HTMLElement, text: string, tone: Tone = '') {
@@ -60,12 +70,11 @@ function msg(node: HTMLElement, text: string, tone: Tone = '') {
 export const nav = { openProfile: (_handle: string) => {} };
 
 let trail: Step[] = [];
-let then: (() => void) | null = null;
+let then: ((signedIn: boolean) => void) | null = null;
 let busy = false;
-let handle = ''; // the @ being signed in to or claimed
+let email = ''; // the address a code went to
+let ticket = ''; // a new email's pass to pick its @
 let handleCheck: { handle: string; taken: boolean } | null = null;
-let pinMode: PinMode = 'login';
-let firstPin = '';
 
 // ───────────────────────── on-screen keyboard
 // Phones draw the keyboard over the page without moving fixed elements, so a bottom sheet ends up
@@ -97,13 +106,17 @@ function show(step: Step, dir: 'fwd' | 'back' = 'fwd', animate = true) {
       void s.offsetWidth; // restart the slide
       s.classList.add(dir === 'fwd' ? 'in-fwd' : 'in-back');
     }
+    // Back only where there is somewhere to go back to.
+    const back = s.querySelector<HTMLElement>('.auth-back');
+    if (on && back) back.hidden = trail.length === 0;
   }
   const to = el.stage.getBoundingClientRect().height;
   if (from && Math.abs(to - from) > 1 && !reduced.matches) {
     heightAnim = el.stage.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 340, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
   }
-  const focus = step === 'guest' ? el.guestName : step === 'handle' ? el.handleInput : step === 'pin' ? el.pinInput : null;
+  const focus = { guest: el.guestName, email: el.emailInput, code: el.codeInput, handle: el.handleInput, done: el.doneOk }[step];
   focus?.focus({ preventScroll: true });
+  if (step === 'email') void showGoogle();
 }
 
 function go(step: Step) {
@@ -115,32 +128,43 @@ function go(step: Step) {
 const goBack = () => {
   if (busy) return;
   const prev = trail.pop();
-  if (!prev) return;
-  if (prev === 'pin' || prev === 'handle') setPinMode(handleCheck?.taken ? 'login' : 'new');
-  show(prev, 'back');
+  if (prev) show(prev, 'back');
 };
-el.backs.forEach((b) => b.addEventListener('click', goBack));
+document.querySelectorAll<HTMLButtonElement>('#auth .auth-back').forEach((b) => b.addEventListener('click', goBack));
+
+type Reason = 'play' | 'login' | 'save';
+const EMAIL_COPY: Record<Reason, [string, string, string]> = {
+  play: ['log in or sign up', 'Your email', 'We’ll email you a code. No password to remember.'],
+  login: ['log in or sign up', 'Your email', 'We’ll email you a code. No password to remember.'],
+  save: ['save your progress', 'Your email', 'Your games so far come with you. We’ll email you a code, no password.'],
+};
 
 /**
- * Opens the sheet. `then` runs once someone is chosen (a guest name saved, or signed in).
- * `start: 'handle'` skips the choice, for "Save it with your @" on the results screen.
+ * Opens the sheet.
+ *  - start 'guest' (the first Play): a name, with "Have an account? Log in" under it.
+ *  - start 'email' ("Log in", or "Save my progress" after a game): straight to the email.
+ * `then` runs when it closes having done its job: a guest name saved, or signed in (true).
  */
-export function openAuth(opts: { start?: 'choose' | 'handle'; then?: () => void } = {}) {
+export function openAuth(opts: { start?: 'guest' | 'email'; reason?: Reason; then?: (signedIn: boolean) => void } = {}) {
+  const start = ACCOUNTS ? (opts.start ?? 'guest') : 'guest';
   then = opts.then ?? null;
   trail = [];
   busy = false;
   el.guestName.value = account.guestName ?? '';
   msg(el.guestError, HINT.guest);
-  el.handleInput.value = '';
-  setHandleStatus('');
-  el.handleNext.disabled = true;
-  el.handleNext.textContent = 'Continue';
-  handleCheck = null;
+  el.guestAlt.hidden = !ACCOUNTS;
+  setEmailCopy(opts.reason ?? (start === 'email' ? 'login' : 'play'));
+  el.emailInput.value = email;
+  msg(el.emailError, '');
   el.wrap.hidden = false;
-  // Accounts off: the sheet is just the name step, with nothing to go back to.
-  el.guestForm.querySelector<HTMLElement>('.auth-back')!.hidden = !ACCOUNTS;
-  el.guestForm.querySelector<HTMLElement>('.auth-kicker')!.textContent = ACCOUNTS ? 'playing as a guest' : 'before you play';
-  show(ACCOUNTS ? (opts.start ?? 'choose') : 'guest', 'fwd', false);
+  show(start, 'fwd', false);
+}
+
+function setEmailCopy(r: Reason) {
+  const [kicker, title, lead] = EMAIL_COPY[r];
+  el.emailKicker.textContent = kicker;
+  el.emailTitle.textContent = title;
+  el.emailLead.textContent = lead;
 }
 
 function close() {
@@ -149,19 +173,17 @@ function close() {
   then = null;
 }
 
-function finish() {
+function finish(signedIn: boolean) {
   const t = then;
   then = null;
   busy = false;
   el.wrap.hidden = true;
-  t?.();
+  t?.(signedIn);
 }
 
 el.wrap.addEventListener('click', (e) => {
   if (e.target === el.wrap) close();
 });
-el.chooseGuest.addEventListener('click', () => go('guest'));
-el.chooseHandle.addEventListener('click', () => go('handle'));
 
 // ───────────────────────── guest
 
@@ -174,11 +196,192 @@ el.guestForm.addEventListener('submit', (e) => {
     return;
   }
   account.setGuest(v.value);
-  finish();
+  finish(false);
 });
 el.guestName.addEventListener('input', () => msg(el.guestError, HINT.guest));
+el.guestLogin.addEventListener('click', () => {
+  setEmailCopy('play');
+  go('email');
+});
 
-// ───────────────────────── @handle (live check while typing)
+// ───────────────────────── email → code
+
+async function sendCode(to: string) {
+  const r = await account.sendCode(to);
+  email = to;
+  el.codeEmail.textContent = to;
+  el.codeInput.value = '';
+  renderCode();
+  msg(el.codeError, '');
+  // Local dev without an email service: the code comes back in the reply (also in the terminal).
+  if (r.devCode) msg(el.codeError, `Dev: your code is ${r.devCode}`, 'ok');
+}
+
+el.emailForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (busy) return;
+  const v = validateEmail(el.emailInput.value);
+  if (!v.ok) {
+    msg(el.emailError, v.message, 'error');
+    el.emailInput.focus();
+    return;
+  }
+  busy = true;
+  el.emailNext.disabled = true;
+  el.emailNext.textContent = 'Sending…';
+  try {
+    await sendCode(v.value);
+    busy = false;
+    go('code');
+  } catch (err) {
+    msg(el.emailError, err instanceof ApiError ? err.message : 'Something went wrong. Try again', 'error');
+  } finally {
+    busy = false;
+    el.emailNext.disabled = false;
+    el.emailNext.textContent = 'Send me a code';
+  }
+});
+el.emailInput.addEventListener('input', () => msg(el.emailError, ''));
+
+const boxes = [...el.codeBoxes.querySelectorAll('span')];
+function renderCode() {
+  const v = el.codeInput.value;
+  boxes.forEach((b, i) => {
+    b.textContent = v[i] ?? '';
+    b.classList.toggle('filled', i < v.length);
+    b.classList.toggle('active', i === v.length || (i === 5 && v.length === 6));
+  });
+}
+
+function shake(text: string) {
+  msg(el.codeError, text, 'error');
+  el.codeBoxes.classList.remove('shake');
+  void el.codeBoxes.offsetWidth;
+  el.codeBoxes.classList.add('shake');
+  if (navigator.vibrate) navigator.vibrate(60);
+}
+
+el.codeInput.addEventListener('input', () => {
+  el.codeInput.value = el.codeInput.value.replace(/\D/g, '').slice(0, 6);
+  if (el.codeInput.value && el.codeError.dataset.tone === 'error') msg(el.codeError, '');
+  renderCode();
+  if (el.codeInput.value.length === 6) void codeComplete(el.codeInput.value);
+});
+el.codeInput.addEventListener('focus', () => el.codeBoxes.classList.add('focus'));
+el.codeInput.addEventListener('blur', () => el.codeBoxes.classList.remove('focus'));
+el.codeForm.addEventListener('submit', (e) => e.preventDefault());
+
+async function codeComplete(code: string) {
+  if (busy) return;
+  busy = true;
+  el.codeInput.disabled = true;
+  el.codeBoxes.classList.add('busy');
+  try {
+    await afterAuth(await account.verifyCode(email, code));
+  } catch (err) {
+    el.codeInput.value = '';
+    renderCode();
+    shake(err instanceof ApiError ? err.message : 'Something went wrong. Try again');
+  } finally {
+    busy = false;
+    el.codeInput.disabled = false;
+    el.codeBoxes.classList.remove('busy');
+    if (!el.wrap.hidden && !el.codeForm.hidden) el.codeInput.focus({ preventScroll: true });
+  }
+}
+
+el.codeResend.addEventListener('click', async () => {
+  if (busy) return;
+  el.codeResend.disabled = true;
+  try {
+    await sendCode(email);
+    if (el.codeError.dataset.tone !== 'ok') msg(el.codeError, 'A new code is on its way', 'ok');
+  } catch (err) {
+    msg(el.codeError, err instanceof ApiError ? err.message : 'Couldn’t send it. Try again', 'error');
+  } finally {
+    // A short wait before another, so it isn't tapped twice by mistake.
+    setTimeout(() => (el.codeResend.disabled = false), 15_000);
+    el.codeInput.focus({ preventScroll: true });
+  }
+});
+
+/** Signed in → done (or straight back to the game); a new email → pick an @. */
+async function afterAuth(r: AuthReply) {
+  if (r.status === 'new') {
+    ticket = r.ticket;
+    // Suggest the guest name (or the start of the email) as the @.
+    const guess = cleanHandle((account.guestName ?? r.email.split('@')[0]).replace(/\s+/g, ''));
+    el.handleInput.value = guess;
+    busy = false;
+    go('handle');
+    el.handleInput.dispatchEvent(new Event('input'));
+    return;
+  }
+  done(r.player.handle, r.claimed, false);
+}
+
+function done(handle: string, claimed: number, isNew: boolean) {
+  if (!isNew && !claimed) return finish(true); // a returning player: nothing to show, back to it
+  el.doneHandle.textContent = `@${handle}`;
+  el.doneUrl.textContent = `lana.bleedcode.space/@${handle}`;
+  const saved = claimed ? ` ${claimed === 1 ? 'Your game is' : `Your ${claimed} games are`} saved to your profile.` : '';
+  el.doneNote.textContent = `${isNew ? 'Welcome!' : 'Welcome back.'}${saved} Every score counts from now on.`;
+  busy = false;
+  go('done');
+}
+el.doneOk.addEventListener('click', () => finish(true));
+
+// ───────────────────────── Google ("Continue with Google", when it's set up)
+
+const GOOGLE_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+interface Gis {
+  accounts: {
+    id: {
+      initialize(o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: string; use_fedcm_for_prompt?: boolean }): void;
+      renderButton(node: HTMLElement, o: Record<string, string | number>): void;
+    };
+  };
+}
+let gis: Promise<Gis | null> | null = null;
+function loadGis(): Promise<Gis | null> {
+  gis ??= new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = () => resolve((window as unknown as { google?: Gis }).google ?? null);
+    s.onerror = () => resolve(null);
+    document.head.append(s);
+  });
+  return gis;
+}
+
+let googleDrawn = false;
+async function showGoogle() {
+  if (!GOOGLE_ID || googleDrawn) return;
+  const g = await loadGis();
+  if (!g || googleDrawn) return;
+  googleDrawn = true;
+  g.accounts.id.initialize({ client_id: GOOGLE_ID, callback: (r) => void onGoogle(r.credential), ux_mode: 'popup' });
+  g.accounts.id.renderButton(el.googleSlot, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.min(360, el.emailForm.clientWidth || 320) });
+  el.googleOr.hidden = el.googleSlot.hidden = false;
+}
+
+async function onGoogle(credential: string) {
+  if (busy) return;
+  busy = true;
+  msg(el.emailError, 'Signing in…');
+  try {
+    const r = await account.google(credential);
+    msg(el.emailError, '');
+    await afterAuth(r);
+  } catch (err) {
+    msg(el.emailError, err instanceof ApiError ? err.message : 'Google sign-in didn’t work. Try your email', 'error');
+  } finally {
+    busy = false;
+  }
+}
+
+// ───────────────────────── a new email picks its @ (live check while typing)
 
 let checkTimer = 0;
 let checkSeq = 0;
@@ -205,117 +408,41 @@ el.handleInput.addEventListener('input', () => {
       const r = await checkHandle(clean);
       if (seq !== checkSeq) return;
       if (!r.valid) return setHandleStatus(r.message ?? 'That @ isn’t available', 'error');
-      if (!r.taken && r.canRegister === false) return setHandleStatus(r.message ?? 'Try again in a bit', 'error');
-      handleCheck = { handle: r.handle ?? clean, taken: r.taken };
+      if (r.taken) return setHandleStatus('Someone has that one. Try another', 'error');
+      if (r.canRegister === false) return setHandleStatus(r.message ?? 'Try again in a bit', 'error');
+      handleCheck = { handle: r.handle ?? clean, taken: false };
       el.handleNext.disabled = false;
-      el.handleNext.textContent = r.taken ? `Sign in as @${handleCheck.handle}` : `Register with @${handleCheck.handle}`;
-      setHandleStatus(r.taken ? 'Welcome back' : 'It’s free', r.taken ? 'back' : 'ok');
+      el.handleNext.textContent = `Create @${handleCheck.handle}`;
+      setHandleStatus('It’s free', 'ok');
     } catch (err) {
       if (seq === checkSeq) setHandleStatus(err instanceof ApiError ? err.message : 'No connection', 'error');
     }
   }, 280);
 });
 
-el.handleForm.addEventListener('submit', (e) => {
+el.handleForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!handleCheck || handleCheck.handle !== el.handleInput.value) return;
-  handle = handleCheck.handle;
-  setPinMode(handleCheck.taken ? 'login' : 'new');
-  go('pin');
-});
-
-// ───────────────────────── PIN (6 boxes over one numeric input)
-
-const boxes = [...el.pinBoxes.querySelectorAll('span')];
-
-function setPinMode(m: PinMode, error = '') {
-  pinMode = m;
-  el.pinKicker.textContent = `@${handle}`;
-  el.pinTitle.textContent = m === 'login' ? 'Enter your PIN' : m === 'new' ? 'Pick a 6-digit PIN' : 'Type it once more';
-  el.pinInput.autocomplete = m === 'login' ? 'current-password' : 'new-password';
-  if (error) msg(el.pinError, error, 'error');
-  else msg(el.pinError, m === 'new' ? HINT.pinNew : '');
-  el.pinInput.value = '';
-  renderPin();
-}
-
-function renderPin() {
-  const v = el.pinInput.value;
-  boxes.forEach((b, i) => {
-    b.classList.toggle('filled', i < v.length);
-    b.classList.toggle('active', i === v.length || (i === 5 && v.length === 6));
-  });
-}
-
-function shake(text: string) {
-  msg(el.pinError, text, 'error');
-  el.pinBoxes.classList.remove('shake');
-  void el.pinBoxes.offsetWidth;
-  el.pinBoxes.classList.add('shake');
-  if (navigator.vibrate) navigator.vibrate(60);
-}
-
-el.pinInput.addEventListener('input', () => {
-  el.pinInput.value = el.pinInput.value.replace(/\D/g, '').slice(0, 6);
-  if (el.pinInput.value && el.pinError.dataset.tone === 'error') msg(el.pinError, pinMode === 'new' ? HINT.pinNew : '');
-  renderPin();
-  if (el.pinInput.value.length === 6) void pinComplete(el.pinInput.value);
-});
-el.pinInput.addEventListener('focus', () => el.pinBoxes.classList.add('focus'));
-el.pinInput.addEventListener('blur', () => el.pinBoxes.classList.remove('focus'));
-el.pinForm.addEventListener('submit', (e) => e.preventDefault());
-
-async function pinComplete(pin: string) {
-  if (busy) return;
-  if (pinMode === 'new') {
-    const err = validatePin(pin);
-    if (err) {
-      shake(err);
-      el.pinInput.value = '';
-      renderPin();
-      return;
-    }
-    firstPin = pin;
-    setPinMode('confirm');
-    return;
-  }
-  if (pinMode === 'confirm' && pin !== firstPin) {
-    setPinMode('new');
-    shake('Those didn’t match. Pick one again');
-    return;
-  }
+  if (busy || !handleCheck || handleCheck.handle !== el.handleInput.value) return;
   busy = true;
-  el.pinInput.disabled = true;
-  el.pinBoxes.classList.add('busy');
+  el.handleNext.disabled = true;
+  el.handleNext.textContent = 'Creating…';
   try {
-    if (pinMode === 'login') {
-      await account.login(handle, pin);
-      finish();
-    } else {
-      await account.register(handle, pin);
-      el.doneHandle.textContent = `@${handle}`;
-      el.doneUrl.textContent = `lana.bleedcode.space/@${handle}`;
-      busy = false;
-      go('done');
-      el.doneOk.focus({ preventScroll: true });
-    }
+    const r = await account.claim(ticket, handleCheck.handle);
+    if (r.status === 'in') done(r.player.handle, r.claimed, true);
   } catch (err) {
     const ae = err instanceof ApiError ? err : new ApiError('server', 'Something went wrong. Try again');
-    if (pinMode === 'confirm') setPinMode('new');
-    else {
-      el.pinInput.value = '';
-      renderPin();
-    }
-    shake(ae.message);
+    if (ae.code === 'ticket') {
+      // Too long on this step: start over from the email.
+      trail = [];
+      show('email', 'back');
+      msg(el.emailError, ae.message, 'error');
+    } else setHandleStatus(ae.message, 'error');
+    el.handleNext.disabled = false;
+    el.handleNext.textContent = handleCheck ? `Create @${handleCheck.handle}` : 'Continue';
   } finally {
     busy = false;
-    el.pinInput.disabled = false;
-    el.pinBoxes.classList.remove('busy');
-    if (!el.wrap.hidden && !el.pinForm.hidden) el.pinInput.focus({ preventScroll: true });
   }
-}
-
-el.doneOk.addEventListener('click', finish);
+});
 
 // ───────────────────────── home line
 
@@ -341,12 +468,17 @@ function linkButton(text: string, onClick: () => void) {
 export function renderWho() {
   const who = account.who;
   el.who.replaceChildren();
-  if (!who) return;
+  const login = () => linkButton('Log in', () => openAuth({ start: 'email', reason: 'login' }));
+  if (!who) {
+    if (ACCOUNTS) el.who.append('Have an account? ', login());
+    return;
+  }
   if (who.kind === 'account') el.who.append('Playing as ', at(who.handle), ' · ', linkButton('Sign out', () => void account.logout()));
   else {
     const b = document.createElement('b');
     b.textContent = who.name;
     el.who.append('Playing as ', b, ' · ', linkButton('Change', () => openAuth()));
+    if (ACCOUNTS) el.who.append(' · ', login());
   }
 }
 

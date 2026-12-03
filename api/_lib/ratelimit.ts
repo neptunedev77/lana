@@ -2,11 +2,10 @@
 import { redis } from './redis.js';
 
 export const LIMITS = {
-  /** Wrong PINs per @: 5 in 10 min → locked 10 min… */
-  handleFail: { max: 5, window: 600 },
-  /** …and at most 20 a day, so a 6-digit PIN can't be worked through slowly. */
-  handleDay: { max: 20, window: 86400 },
-  /** Failed attempts per IP: 30 per hour → blocked 1 hour. */
+  /** Sign-in codes emailed: per IP, and per address so no one's inbox gets flooded. */
+  codeIp: { max: 10, window: 3600 },
+  codeEmail: { max: 5, window: 3600 },
+  /** Failed sign-ins per IP (wrong codes, bad Google tokens): 30 per hour → blocked 1 hour. */
   ipFail: { max: 30, window: 3600 },
   /** "Is this @ free?" checks per IP (cheap, but don't let anyone list every account). */
   handleCheck: { max: 120, window: 600 },

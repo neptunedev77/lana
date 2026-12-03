@@ -13,7 +13,7 @@ import './styles/base.css';
 import { accuracy, points, rankTitle, ROUND_SECONDS, ROUNDS, roundGrade, roundVerdict } from '../shared/scoring.ts';
 import type { GameSpec, RoundResult } from '../shared/types.ts';
 import { newGame } from './api/client.ts';
-import { account, ApiError, pending, pendingFrom, type PendingScore, submitScore } from './api/account.ts';
+import { account, ApiError, invite, pending, pendingFrom, type PendingScore, submitScore } from './api/account.ts';
 import { invalidateBoards, nav, openAuth, openBoard, renderWho } from './screens/account.ts';
 import { handleFromPath, renderProfile } from './screens/profile.ts';
 import { ACCOUNTS } from './features.ts';
@@ -455,11 +455,14 @@ async function showFinal() {
   submission = token ? pendingFrom(token, game.results) : null;
   if (token) trackGame(token, game.results, account.who);
   ui.finalSignin.hidden = ui.finalRetry.hidden = true;
+  inviteCard.hidden = true;
   if (!ACCOUNTS) setStatus('Leaderboard coming soon');
   else if (!token) setStatus('Played offline – not on the leaderboard');
   else if (!account.player) {
+    // A guest: from the 2nd game on, the invite to keep their scores (never after the 1st).
     setStatus('Guest game – not on the leaderboard');
-    ui.finalSignin.hidden = false;
+    if (invite.countGame()) inviteCard.hidden = false;
+    else ui.finalSignin.hidden = false;
   } else void sendScore();
   // Per-round list (built once per game; the list is the only dynamic DOM here).
   ui.finalList.replaceChildren(
@@ -568,15 +571,30 @@ async function sendScore() {
   }
 }
 ui.finalRetry.addEventListener('click', () => void sendScore());
-ui.finalSignin.addEventListener('click', () =>
+
+// Signing in from the results: the server moves this device's guest games, this one included, to the account.
+const inviteCard = $('invite');
+function signInFromResults() {
   openAuth({
-    start: 'handle',
-    then: () => {
+    start: 'email',
+    reason: 'save',
+    then: (signedIn) => {
+      if (!signedIn || !account.player) return;
+      submission = null;
+      inviteCard.hidden = ui.finalSignin.hidden = ui.finalRetry.hidden = true;
+      invalidateBoards();
+      setStatus(`Saved to @${account.player.handle}`);
       void drawRecap();
-      void sendScore();
     },
-  }),
-);
+  });
+}
+ui.finalSignin.addEventListener('click', signInFromResults);
+$('invite-yes').addEventListener('click', signInFromResults);
+$('invite-no').addEventListener('click', () => {
+  invite.later();
+  inviteCard.hidden = true;
+  ui.finalSignin.hidden = false;
+});
 
 /** A score that couldn't be sent last time (no connection) goes out on the next visit. */
 async function flushPending() {

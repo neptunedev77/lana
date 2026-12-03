@@ -10,6 +10,8 @@ import { body, clientIp, fail } from './_lib/http.js';
 import { hit } from './_lib/ratelimit.js';
 import { redis } from './_lib/redis.js';
 import { checkGame, roundSummary } from './_lib/results.js';
+import { keepGuestGame } from './_lib/players.js';
+import { isPerfect } from '../shared/scoring.js';
 import { cleanDeviceId, countEvent, countryOf, DEVICES, EVENTS, type EventType, logGame, oneOf, SOURCES } from './_lib/stats.js';
 
 const done = () => new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
@@ -66,15 +68,18 @@ export async function POST(req: Request): Promise<Response> {
     // Each game is logged once (a resent beacon, a double tap). Tokens expire within a day.
     if (!(await redis().set(`lana:logged:${c.game.gameId}`, '1', { ex: 90000, nx: true }))) return done();
     const rounds = roundSummary(c.game, c.results).map((r, i) => ({ ...r, ms: Math.round(c.results[i].durationMs) }));
-    await logGame({
-      at: now,
-      gameId: c.game.gameId,
-      name: nameOf(b.player),
-      ip,
-      ...ctx,
-      total: c.results.reduce((sum, x) => sum + points(x.finalRatio), 0),
-      rounds,
-    });
+    const total = c.results.reduce((sum, x) => sum + points(x.finalRatio), 0);
+    const name = nameOf(b.player);
+    await logGame({ at: now, gameId: c.game.gameId, name, ip, ...ctx, total, rounds });
+    // A guest's game waits on this device for the account they might make (it moves over then).
+    if (!c.game.playerId && !name?.startsWith('@') && ctx.deviceId !== 'none') {
+      await keepGuestGame(ctx.deviceId, {
+        at: now,
+        total,
+        rounds: rounds.map(({ songId, pct, st }) => ({ songId, pct, st })),
+        perfects: c.results.filter((x) => isPerfect(x.finalRatio)).length,
+      });
+    }
     return done();
   }
 

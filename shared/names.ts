@@ -2,6 +2,7 @@
  * Guest names and @handles. Shared so the client checks the same rules the server enforces.
  *  - Guest name: what a guest types to play (2–16 chars, spaces ok). Lives only on their device.
  *  - Handle: an account's unique @, also its profile URL (lana.bleedcode.space/@ana).
+ *  - Email: how an account signs in (a code sent to it, or Google with the same address).
  */
 
 // A short blocklist, matched as substrings of a letters-only, de-leeted form. Kept deliberately small.
@@ -67,13 +68,12 @@ export function validateHandle(raw: string): Checked {
   return { ok: true, value: h };
 }
 
-/** 6 digits, not something everyone tries first. */
-export function validatePin(pin: unknown): string | null {
-  if (typeof pin !== 'string' || !/^\d{6}$/.test(pin)) return 'Your PIN is 6 digits';
-  const d = [...pin].map(Number);
-  const steps = d.slice(1).map((x, i) => x - d[i]);
-  if (steps.every((s) => s === 0)) return 'Too easy to guess. Try another';
-  if (steps.every((s) => s === 1) || steps.every((s) => s === -1)) return 'Too easy to guess. Try another';
-  if (pin.slice(0, 3) === pin.slice(3) || pin.slice(0, 2).repeat(3) === pin) return 'Too easy to guess. Try another';
-  return null;
+/** Lowercase, trimmed: one email is one account however it was typed. */
+export const cleanEmail = (raw: string) => raw.trim().toLowerCase();
+
+export function validateEmail(raw: string): Checked {
+  const e = cleanEmail(raw);
+  if (!e) return { ok: false, message: 'Enter your email' };
+  if (e.length > 254 || !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(e)) return { ok: false, message: 'That doesn’t look like an email' };
+  return { ok: true, value: e };
 }

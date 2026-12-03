@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStore, setStore } from '../../api/_lib/redis.ts';
-import { cleanHandle, validateGuestName, validateHandle, validatePin } from '../../shared/names.ts';
+import { cleanHandle, validateEmail, validateGuestName, validateHandle } from '../../shared/names.ts';
 import { signGame, verifyGame } from '../../api/_lib/token.ts';
 import { GET as checkHandle } from '../../api/handle.ts';
-import { POST as register } from '../../api/register.ts';
-import { POST as login } from '../../api/login.ts';
+import { POST as auth } from '../../api/auth.ts';
+import { setGoogleVerifier, setMailer } from '../../api/_lib/auth.ts';
 import { GET as me } from '../../api/me.ts';
 import { POST as game } from '../../api/game.ts';
 import { POST as score } from '../../api/score.ts';
@@ -26,10 +26,23 @@ function req(path: string, body?: unknown, cookie = '', ip = `10.0.0.${++ipCount
 }
 const cookieOf = (res: Response) => (res.headers.get('set-cookie') ?? '').split(';')[0];
 
-async function signUp(handle: string, pin = '480913') {
-  const res = await register(req('register', { handle, pin }));
+/** The last code "emailed" to each address. */
+const inbox = new Map<string, string>();
+
+/** Asks for a code and types it in. Returns the reply (signed in, or a ticket for a new email). */
+async function emailIn(email: string, ip?: string) {
+  expect((await auth(req('auth', { step: 'send', email }, '', ip))).status).toBe(200);
+  return auth(req('auth', { step: 'verify', email, code: inbox.get(email.trim().toLowerCase()) }, '', ip));
+}
+
+/** A new account: email code, then the @. */
+async function signUp(handle: string, email = `${handle}@example.com`, deviceId = '', ip?: string) {
+  const first = await (await emailIn(email, ip)).json();
+  expect(first.status).toBe('new');
+  const res = await auth(req('auth', { step: 'claim', ticket: first.ticket, handle, deviceId }, '', ip));
   expect(res.status).toBe(200);
-  return { cookie: cookieOf(res), player: (await res.json()) as { handle: string } };
+  const body = (await res.json()) as { player: { handle: string }; claimed: number };
+  return { cookie: cookieOf(res), player: body.player, claimed: body.claimed };
 }
 
 /** Plays a game whose rounds are all corrected to `errorSt` semitones off. */
@@ -42,11 +55,13 @@ async function play(cookie: string, errorSt = 0) {
 
 beforeEach(() => {
   setStore(new MemoryStore());
+  inbox.clear();
+  setMailer(async (to, code) => void inbox.set(to, code));
   vi.useFakeTimers({ toFake: ['Date'] });
 });
 afterEach(() => vi.useRealTimers());
 
-describe('names, handles and PINs', () => {
+describe('names, handles and emails', () => {
   it('validates guest names', () => {
     expect(validateGuestName('  Ana   Maria ')).toEqual({ ok: true, value: 'Ana Maria' });
     expect(validateGuestName('A').ok).toBe(false);
@@ -62,9 +77,9 @@ describe('names, handles and PINs', () => {
     expect(validateHandle('admin').ok).toBe(false);
     expect(validateHandle('lana_del_rey').ok).toBe(false);
   });
-  it('rejects PINs everyone tries', () => {
-    for (const bad of ['12345', '1234567', 'abcdef', '000000', '123456', '987654', '123123', '121212']) expect(validatePin(bad)).not.toBeNull();
-    expect(validatePin('480913')).toBeNull();
+  it('validates emails', () => {
+    expect(validateEmail('  Ana@Mail.COM ')).toEqual({ ok: true, value: 'ana@mail.com' });
+    for (const bad of ['', 'ana', 'ana@', 'ana@mail', '@mail.com', 'a b@mail.com']) expect(validateEmail(bad).ok).toBe(false);
   });
 });
 
@@ -78,36 +93,80 @@ describe('game tokens', () => {
 });
 
 describe('accounts', () => {
-  it('claims a handle and signs in with it', async () => {
+  it('signs up with an email code and an @, then signs in with the email alone', async () => {
     expect(await (await checkHandle(req('handle?h=Ana'))).json()).toMatchObject({ handle: 'ana', valid: true, taken: false });
-    const { cookie } = await signUp('ana');
+    const { cookie } = await signUp('ana', 'Ana@Example.com');
     expect(await (await checkHandle(req('handle?h=@ANA'))).json()).toMatchObject({ taken: true });
     expect((await (await me(req('me', undefined, cookie))).json()).handle).toBe('ana');
-    const ok = await login(req('login', { handle: '@Ana', pin: '480913' }));
-    expect(ok.status).toBe(200);
-    expect((await ok.json()).handle).toBe('ana');
+    const again = await emailIn('ana@example.com');
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ status: 'in', player: { handle: 'ana' } });
+    expect(cookieOf(again)).toMatch(/^lana_session=/);
   });
 
-  it('keeps handles unique', async () => {
+  it('keeps handles unique and one account per email', async () => {
     await signUp('ana');
-    const again = await register(req('register', { handle: 'ana', pin: '739201' }));
-    expect(again.status).toBe(409);
+    const other = await (await emailIn('bo@example.com')).json();
+    expect((await auth(req('auth', { step: 'claim', ticket: other.ticket, handle: 'ana' }))).status).toBe(409);
+    // A second claim with the same verified email just signs in to the account it already has.
+    const first = await (await emailIn('cy@example.com')).json();
+    await auth(req('auth', { step: 'claim', ticket: first.ticket, handle: 'cy_1' }));
+    const twice = await auth(req('auth', { step: 'claim', ticket: first.ticket, handle: 'cy_2' }));
+    expect(await twice.json()).toMatchObject({ status: 'in', player: { handle: 'cy_1' } });
   });
 
-  it('says when a handle has no account, and when the PIN is wrong', async () => {
-    expect((await login(req('login', { handle: 'nobody', pin: '480913' }))).status).toBe(404);
-    await signUp('ana');
-    const wrong = await login(req('login', { handle: 'ana', pin: '111112' }));
+  it('refuses wrong, reused and forged codes and tickets', async () => {
+    await auth(req('auth', { step: 'send', email: 'ana@example.com' }));
+    const code = inbox.get('ana@example.com')!;
+    const wrong = await auth(req('auth', { step: 'verify', email: 'ana@example.com', code: code === '000000' ? '000001' : '000000' }));
     expect(wrong.status).toBe(401);
-    expect((await wrong.json()).message).toBe('Wrong PIN');
+    expect((await wrong.json()).message).toMatch(/isn’t right/);
+    expect((await auth(req('auth', { step: 'verify', email: 'ana@example.com', code }))).status).toBe(200);
+    expect((await auth(req('auth', { step: 'verify', email: 'ana@example.com', code }))).status).toBe(401); // used up
+    expect((await auth(req('auth', { step: 'claim', ticket: 'x.y', handle: 'ana' }))).status).toBe(401);
   });
 
-  it('locks a handle after 5 wrong PINs, even from many IPs', async () => {
-    await signUp('ana');
-    for (let i = 0; i < 5; i++) expect((await login(req('login', { handle: 'ana', pin: `30000${i}` }))).status).toBe(401);
-    const locked = await login(req('login', { handle: 'ana', pin: '480913' }));
-    expect(locked.status).toBe(429);
-    expect((await locked.json()).message).toMatch(/Try again in \d+ minutes?/);
+  it('drops a code after 5 wrong tries, and codes expire', async () => {
+    await auth(req('auth', { step: 'send', email: 'ana@example.com' }));
+    const code = inbox.get('ana@example.com')!;
+    const bad = code === '111111' ? '222222' : '111111';
+    for (let i = 0; i < 4; i++) await auth(req('auth', { step: 'verify', email: 'ana@example.com', code: bad }));
+    const fifth = await auth(req('auth', { step: 'verify', email: 'ana@example.com', code: bad }));
+    expect((await fifth.json()).error).toBe('locked');
+    expect((await auth(req('auth', { step: 'verify', email: 'ana@example.com', code }))).status).toBe(401);
+  });
+
+  it('limits codes per email', async () => {
+    for (let i = 0; i < 5; i++) expect((await auth(req('auth', { step: 'send', email: 'ana@example.com' }))).status).toBe(200);
+    expect((await auth(req('auth', { step: 'send', email: 'ana@example.com' }))).status).toBe(429);
+  });
+
+  it('signs in with Google to the same account as the email', async () => {
+    setGoogleVerifier(async (t) => (t === 'good-token' ? 'ana@example.com' : null));
+    try {
+      await signUp('ana');
+      const g = await auth(req('auth', { step: 'google', credential: 'good-token' }));
+      expect(await g.json()).toMatchObject({ status: 'in', player: { handle: 'ana' } });
+      expect((await auth(req('auth', { step: 'google', credential: 'forged' }))).status).toBe(401);
+    } finally {
+      setGoogleVerifier(null);
+    }
+  });
+
+  it("moves this device's guest games to the new account", async () => {
+    const deviceId = 'device-1234-abcd';
+    for (const err of [0, -2]) {
+      const spec = (await (await game(req('game', { recentSongIds: [] }))).json()) as GameSpec;
+      vi.setSystemTime(Date.now() + 60_000);
+      const results = spec.rounds.map(() => ({ finalRatio: semitonesToRatio(err), durationMs: 10_000 }));
+      await trackApi(req('track', { kind: 'game', gameToken: spec.gameToken, results, player: { kind: 'guest', name: 'Ana' }, deviceId, source: 'reddit', device: 'mobile' }));
+    }
+    const { claimed } = await signUp('ana', 'ana@example.com', deviceId);
+    expect(claimed).toBe(2);
+    const p = await (await profile(req('profile?h=ana'))).json();
+    expect(p).toMatchObject({ games: 2, best: 5000, perfects: 5, rankAll: 1, rankWeek: 1 });
+    // Claimed once: another account made on the same device gets nothing.
+    expect((await signUp('bo_x', 'bo@example.com', deviceId)).claimed).toBe(0);
   });
 });
 
@@ -141,7 +200,7 @@ describe('scores', () => {
 
   it("rejects another player's game, impossible speeds and early submits", async () => {
     const ana = await signUp('ana');
-    const bo = await signUp('bo_x', '739201');
+    const bo = await signUp('bo_x');
     const spec = (await (await game(req('game', { recentSongIds: [] }, ana.cookie))).json()) as GameSpec;
     const ok = spec.rounds.map(() => ({ finalRatio: 1, durationMs: 10_000 }));
     expect((await score(req('score', { gameToken: spec.gameToken, results: ok }, ana.cookie))).status).toBe(400);
@@ -202,21 +261,21 @@ describe('saving reliability', () => {
   });
 });
 
-describe("register limits", () => {
-  it("lets a shared network register 30 players an hour, then says so at the @ step", async () => {
-    const ip = "9.9.9.9";
+describe('register limits', () => {
+  it('lets a shared network make 30 accounts an hour, then says so at the @ step', async () => {
+    const ip = '9.9.9.9';
     for (let i = 0; i < 30; i++) {
-      const res = await register(req("register", { handle: `fan_${i}`, pin: "480913" }, "", ip));
-      expect(res.status).toBe(200);
+      const t = await (await emailIn(`fan${i}@example.com`)).json();
+      expect((await auth(req('auth', { step: 'claim', ticket: t.ticket, handle: `fan_${i}` }, '', ip))).status).toBe(200);
     }
-    const blocked = await register(req("register", { handle: "fan_late", pin: "480913" }, "", ip));
+    const late = await (await emailIn('late@example.com', '8.8.4.4')).json();
+    const blocked = await auth(req('auth', { step: 'claim', ticket: late.ticket, handle: 'fan_late' }, '', ip));
     expect(blocked.status).toBe(429);
     expect((await blocked.json()).message).toMatch(/Try again in a bit/);
-    const check = await (await checkHandle(req("handle?h=fan_late", undefined, "", ip))).json();
+    const check = await (await checkHandle(req('handle?h=fan_late', undefined, '', ip))).json();
     expect(check).toMatchObject({ taken: false, canRegister: false });
-    // Other networks are unaffected, and signing in to an existing @ still works from this one.
-    expect((await register(req("register", { handle: "fan_other", pin: "480913" }, "", "8.8.8.8"))).status).toBe(200);
-    expect((await login(req("login", { handle: "fan_1", pin: "480913" }, "", ip))).status).toBe(200);
+    // Other networks are unaffected.
+    expect((await auth(req('auth', { step: 'claim', ticket: late.ticket, handle: 'fan_late' }, '', '8.8.8.8'))).status).toBe(200);
   });
 });
 

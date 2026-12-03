@@ -1,6 +1,7 @@
 /**
  * Player records, leaderboards and per-player stats (spec §11.6).
- * A player is a unique @handle + a 6-digit PIN. Stats and a short game history feed the public profile.
+ * A player is a unique @handle tied to one email (signed in with a code sent there, or Google).
+ * Stats and a short game history feed the public profile.
  */
 import { randomUUID } from 'node:crypto';
 import { redis } from './redis.js';
@@ -18,12 +19,15 @@ export interface GameRecord {
   total: number;
   rounds: Guess[];
 }
+/** A guest's game, kept per device so it can move to the account they make later. */
+export interface GuestGame extends GameRecord {
+  perfects: number;
+}
 
 export interface Player {
   id: string;
   handle: string;
-  pinHash: string;
-  salt: string;
+  email: string;
   best: number;
   createdAt: number;
   games: number;
@@ -37,6 +41,10 @@ export interface Player {
 const pkey = (id: string) => `lana:player:${id}`;
 const hkey = (handle: string) => `lana:handle:${handle}`;
 const histKey = (id: string) => `lana:history:${id}`;
+const ekey = (email: string) => `lana:email:${email}`;
+export const guestGamesKey = (deviceId: string) => `lana:guestgames:${deviceId}`;
+export const GUEST_GAMES_KEEP = 50;
+export const GUEST_GAMES_TTL = 90 * 24 * 3600;
 export const BOARD_ALL = 'lana:board:all';
 export const HISTORY_KEEP = 50;
 
@@ -56,8 +64,7 @@ export async function getPlayer(id: string): Promise<Player | null> {
   return {
     id,
     handle: h.handle,
-    pinHash: h.pinHash,
-    salt: h.salt,
+    email: h.email ?? '',
     best: num(h.best),
     createdAt: num(h.createdAt),
     games: num(h.games),
@@ -74,16 +81,28 @@ export async function playerByHandle(handle: string): Promise<Player | null> {
   return id ? getPlayer(id) : null;
 }
 
+export async function playerByEmail(email: string): Promise<Player | null> {
+  const id = await redis().get(ekey(email));
+  return id ? getPlayer(id) : null;
+}
+
 export const handleTaken = async (handle: string) => (await redis().get(hkey(handle))) !== null;
 
-/** Claims the handle atomically. Returns null when someone already has it. */
-export async function createPlayer(handle: string, pinHash: string, salt: string): Promise<Player | null> {
+/**
+ * Claims the handle and the email together. 'taken' when someone has the @,
+ * 'email' when the email already has an account (two tabs racing).
+ */
+export async function createPlayer(handle: string, email: string): Promise<Player | 'taken' | 'email'> {
   const id = randomUUID();
   const r = redis();
-  if (!(await r.set(hkey(handle), id, { nx: true }))) return null;
+  if (!(await r.set(ekey(email), id, { nx: true }))) return 'email';
+  if (!(await r.set(hkey(handle), id, { nx: true }))) {
+    await r.del(ekey(email));
+    return 'taken';
+  }
   const createdAt = Date.now();
-  await r.hset(pkey(id), { handle, pinHash, salt, best: '0', createdAt: String(createdAt), games: '0', rounds: '0', perfects: '0', pointsSum: '0' });
-  return { id, handle, pinHash, salt, best: 0, createdAt, games: 0, rounds: 0, perfects: 0, pointsSum: 0, bestGuess: null, worstGuess: null };
+  await r.hset(pkey(id), { handle, email, best: '0', createdAt: String(createdAt), games: '0', rounds: '0', perfects: '0', pointsSum: '0' });
+  return { id, handle, email, best: 0, createdAt, games: 0, rounds: 0, perfects: 0, pointsSum: 0, bestGuess: null, worstGuess: null };
 }
 
 /** Adds a saved game to the player's stats and history. Returns the updated player. */
@@ -137,5 +156,46 @@ export function isoWeek(d = new Date()): string {
 
 export const boardWeek = (d = new Date()) => `lana:board:week:${isoWeek(d)}`;
 
-/** What the signed-in player gets about themself: never the hash. */
+/** What the signed-in player gets about themself. */
 export const publicPlayer = (p: Player) => ({ handle: p.handle, best: p.best });
+
+/** Keeps a guest's finished game for this device (see GuestGame). */
+export async function keepGuestGame(deviceId: string, g: GuestGame) {
+  const r = redis();
+  const key = guestGamesKey(deviceId);
+  await r.lpushTrim(key, JSON.stringify(g), GUEST_GAMES_KEEP);
+  await r.expire(key, GUEST_GAMES_TTL);
+}
+
+const WEEK_TTL = 21 * 24 * 3600;
+
+/**
+ * Moves this device's guest games to the player: stats, history and the boards
+ * (this week's board only counts games from this week). Returns how many moved.
+ */
+export async function claimGuestGames(p: Player, deviceId: string): Promise<{ player: Player; count: number }> {
+  const r = redis();
+  const key = guestGamesKey(deviceId);
+  const raw = await r.lrange(key, 0, -1);
+  await r.del(key);
+  const games = raw
+    .flatMap((s) => {
+      try {
+        return [JSON.parse(s) as GuestGame];
+      } catch {
+        return [];
+      }
+    })
+    .sort((a, b) => a.at - b.at);
+  let player = p;
+  const week = boardWeek();
+  for (const g of games) {
+    player = await recordGame(player, { at: g.at, total: g.total, rounds: g.rounds }, g.perfects);
+    await r.zaddGt(BOARD_ALL, g.total, p.id);
+    if (boardWeek(new Date(g.at)) === week) {
+      await r.zaddGt(week, g.total, p.id);
+      await r.expire(week, WEEK_TTL);
+    }
+  }
+  return { player, count: games.length };
+}
