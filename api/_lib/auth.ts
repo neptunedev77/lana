@@ -1,7 +1,7 @@
 /**
  * Signing in without passwords:
  *  - Email: a 6-digit code sent to the address, good for 10 minutes and 5 tries.
- *  - Google: the ID token from "Sign in with Google", checked with Google, for its verified email.
+ *  - Google: a token from Google's sign-in popup, checked with Google itself, for its verified email.
  * Either way the result is a verified email. A new email gets a short-lived signed ticket that
  * lets it pick an @ (see api/auth.ts); nothing is stored until it does.
  */
@@ -130,18 +130,25 @@ function emailHtml(code: string) {
 
 // ───────────────────────── Google
 
-type GoogleVerifier = (credential: string) => Promise<string | null>;
+/** 'access': an OAuth access token from our own "Continue with Google" button; 'id': an ID token. */
+export type GoogleToken = { kind: 'access' | 'id'; token: string };
+type GoogleVerifier = (t: GoogleToken) => Promise<string | null>;
 
-/** Checks a "Sign in with Google" ID token with Google. Returns its email if verified and meant for us. */
-const google: GoogleVerifier = async (credential) => {
+/** Asks Google about the token. Returns its email only if verified and the token was issued to this app. */
+const google: GoogleVerifier = async ({ kind, token }) => {
   const clientId = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
   if (!clientId) return null;
-  const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+  const param = kind === 'access' ? 'access_token' : 'id_token';
+  const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?${param}=${encodeURIComponent(token)}`);
   if (!res.ok) return null;
-  const t = (await res.json()) as { aud?: string; iss?: string; email?: string; email_verified?: string | boolean; exp?: string };
+  const t = (await res.json()) as { aud?: string; azp?: string; iss?: string; email?: string; email_verified?: string | boolean; exp?: string; expires_in?: string };
   const verified = t.email_verified === true || t.email_verified === 'true';
-  const issuer = t.iss === 'accounts.google.com' || t.iss === 'https://accounts.google.com';
-  if (t.aud !== clientId || !issuer || !verified || !t.email || Number(t.exp) * 1000 < Date.now()) return null;
+  const ours = t.aud === clientId || t.azp === clientId;
+  if (!ours || !verified || !t.email) return null;
+  if (kind === 'id') {
+    const issuer = t.iss === 'accounts.google.com' || t.iss === 'https://accounts.google.com';
+    if (!issuer || Number(t.exp) * 1000 < Date.now()) return null;
+  } else if (!(Number(t.expires_in) > 0)) return null;
   return t.email.toLowerCase();
 };
 
@@ -149,4 +156,4 @@ let googleVerifier: GoogleVerifier = google;
 export function setGoogleVerifier(v: GoogleVerifier | null) {
   googleVerifier = v ?? google;
 }
-export const verifyGoogle = (credential: string) => googleVerifier(credential);
+export const verifyGoogle = (t: GoogleToken) => googleVerifier(t);

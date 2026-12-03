@@ -155,10 +155,10 @@ describe('accounts', () => {
   });
 
   it('signs in with Google to the same account as the email', async () => {
-    setGoogleVerifier(async (t) => (t === 'good-token' ? 'ana@example.com' : null));
+    setGoogleVerifier(async (t) => (t.token === 'good-token' ? 'ana@example.com' : null));
     try {
       await signUp('ana');
-      const g = await auth(req('auth', { step: 'google', credential: 'good-token' }));
+      const g = await auth(req('auth', { step: 'google', accessToken: 'good-token' }));
       expect(await g.json()).toMatchObject({ status: 'in', player: { handle: 'ana' } });
       expect((await auth(req('auth', { step: 'google', credential: 'forged' }))).status).toBe(401);
     } finally {

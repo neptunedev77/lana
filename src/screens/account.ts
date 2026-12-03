@@ -30,7 +30,7 @@ const el = {
   emailError: $('email-error'),
   emailNext: $<HTMLButtonElement>('email-next'),
   googleOr: $('google-or'),
-  googleSlot: $('google-slot'),
+  googleBtn: $<HTMLButtonElement>('google-btn'),
   codeForm: $<HTMLFormElement>('code-form'),
   codeEmail: $('code-email'),
   codeBoxes: $('code-boxes'),
@@ -66,6 +66,13 @@ function msg(node: HTMLElement, text: string, tone: Tone = '') {
   node.dataset.tone = tone;
 }
 
+/** A button that's working: a small spinner in place of its label (same size, so nothing jumps). */
+function setBusy(b: HTMLButtonElement, on: boolean) {
+  b.classList.toggle('is-busy', on);
+  b.disabled = on;
+  b.setAttribute('aria-busy', String(on));
+}
+
 /** Set by main: opens a player's profile page. */
 export const nav = { openProfile: (_handle: string) => {} };
 
@@ -94,15 +101,29 @@ if (vv) {
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let heightAnim: Animation | null = null;
+let leaving: { node: HTMLElement; timer: number } | null = null;
 
+function dropLeaving() {
+  if (!leaving) return;
+  clearTimeout(leaving.timer);
+  leaving.node.hidden = true;
+  leaving.node.classList.remove('out-fwd', 'out-back');
+  leaving = null;
+}
+
+/** Shows one step. The old one fades out on top while the new one slides in, and the sheet eases to its height. */
 function show(step: Step, dir: 'fwd' | 'back' = 'fwd', animate = true) {
-  const from = animate ? el.stage.getBoundingClientRect().height : 0;
+  dropLeaving();
+  const motion = animate && !reduced.matches;
+  const from = motion ? el.stage.getBoundingClientRect().height : 0;
   heightAnim?.cancel();
+  const cur = el.steps.find((s) => !s.hidden);
   for (const s of el.steps) {
     const on = s.dataset.step === step;
-    s.hidden = !on;
     s.classList.remove('in-fwd', 'in-back');
-    if (on && animate) {
+    if (s === cur && !on && motion) continue; // fades out below
+    s.hidden = !on;
+    if (on && motion && cur && cur !== s) {
       void s.offsetWidth; // restart the slide
       s.classList.add(dir === 'fwd' ? 'in-fwd' : 'in-back');
     }
@@ -110,9 +131,13 @@ function show(step: Step, dir: 'fwd' | 'back' = 'fwd', animate = true) {
     const back = s.querySelector<HTMLElement>('.auth-back');
     if (on && back) back.hidden = trail.length === 0;
   }
+  if (cur && cur.dataset.step !== step && motion) {
+    cur.classList.add(dir === 'fwd' ? 'out-fwd' : 'out-back');
+    leaving = { node: cur, timer: window.setTimeout(dropLeaving, 220) };
+  }
   const to = el.stage.getBoundingClientRect().height;
-  if (from && Math.abs(to - from) > 1 && !reduced.matches) {
-    heightAnim = el.stage.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 340, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+  if (from && Math.abs(to - from) > 1) {
+    heightAnim = el.stage.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 320, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' });
   }
   const focus = { guest: el.guestName, email: el.emailInput, code: el.codeInput, handle: el.handleInput, done: el.doneOk }[step];
   focus?.focus({ preventScroll: true });
@@ -227,8 +252,7 @@ el.emailForm.addEventListener('submit', async (e) => {
     return;
   }
   busy = true;
-  el.emailNext.disabled = true;
-  el.emailNext.textContent = 'Sending…';
+  setBusy(el.emailNext, true);
   try {
     await sendCode(v.value);
     busy = false;
@@ -237,8 +261,7 @@ el.emailForm.addEventListener('submit', async (e) => {
     msg(el.emailError, err instanceof ApiError ? err.message : 'Something went wrong. Try again', 'error');
   } finally {
     busy = false;
-    el.emailNext.disabled = false;
-    el.emailNext.textContent = 'Send me a code';
+    setBusy(el.emailNext, false);
   }
 });
 el.emailInput.addEventListener('input', () => msg(el.emailError, ''));
@@ -332,13 +355,18 @@ function done(handle: string, claimed: number, isNew: boolean) {
 el.doneOk.addEventListener('click', () => finish(true));
 
 // ───────────────────────── Google ("Continue with Google", when it's set up)
+// Our own button (so it matches the rest of the sheet); Google's token client opens its popup on
+// click and hands back an access token, which the server checks with Google for a verified email.
 
 const GOOGLE_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+type TokenReply = { access_token?: string; error?: string };
+interface TokenClient {
+  requestAccessToken(o?: { prompt?: string }): void;
+}
 interface Gis {
   accounts: {
-    id: {
-      initialize(o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: string; use_fedcm_for_prompt?: boolean }): void;
-      renderButton(node: HTMLElement, o: Record<string, string | number>): void;
+    oauth2: {
+      initTokenClient(o: { client_id: string; scope: string; callback: (r: TokenReply) => void; error_callback?: (e: { type?: string }) => void }): TokenClient;
     };
   };
 }
@@ -355,29 +383,49 @@ function loadGis(): Promise<Gis | null> {
   return gis;
 }
 
-let googleDrawn = false;
+let tokenClient: TokenClient | null = null;
 async function showGoogle() {
-  if (!GOOGLE_ID || googleDrawn) return;
+  if (!GOOGLE_ID || tokenClient) return;
   const g = await loadGis();
-  if (!g || googleDrawn) return;
-  googleDrawn = true;
-  g.accounts.id.initialize({ client_id: GOOGLE_ID, callback: (r) => void onGoogle(r.credential), ux_mode: 'popup' });
-  g.accounts.id.renderButton(el.googleSlot, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.min(360, el.emailForm.clientWidth || 320) });
-  el.googleOr.hidden = el.googleSlot.hidden = false;
+  if (!g?.accounts?.oauth2 || tokenClient) return;
+  tokenClient = g.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_ID,
+    scope: 'openid email',
+    callback: (r) => {
+      if (r.access_token) void onGoogle(r.access_token);
+      else googleFailed(r.error === 'access_denied' ? '' : 'Google sign-in didn’t work. Try your email');
+    },
+    // Closing the popup isn't an error worth a message.
+    error_callback: (e) => googleFailed(e.type === 'popup_closed' ? '' : 'Google sign-in didn’t open. Try your email'),
+  });
+  el.googleOr.hidden = el.googleBtn.hidden = false;
 }
 
-async function onGoogle(credential: string) {
-  if (busy) return;
+function googleFailed(text: string) {
+  busy = false;
+  setBusy(el.googleBtn, false);
+  if (text) msg(el.emailError, text, 'error');
+}
+
+el.googleBtn.addEventListener('click', () => {
+  if (busy || !tokenClient) return;
   busy = true;
-  msg(el.emailError, 'Signing in…');
+  msg(el.emailError, '');
+  setBusy(el.googleBtn, true);
+  // Must run inside the click, or the browser blocks the popup.
+  tokenClient.requestAccessToken({ prompt: 'select_account' });
+});
+
+async function onGoogle(accessToken: string) {
+  busy = true;
+  setBusy(el.googleBtn, true);
   try {
-    const r = await account.google(credential);
-    msg(el.emailError, '');
-    await afterAuth(r);
+    await afterAuth(await account.google(accessToken));
   } catch (err) {
     msg(el.emailError, err instanceof ApiError ? err.message : 'Google sign-in didn’t work. Try your email', 'error');
   } finally {
     busy = false;
+    setBusy(el.googleBtn, false);
   }
 }
 
@@ -424,8 +472,7 @@ el.handleForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (busy || !handleCheck || handleCheck.handle !== el.handleInput.value) return;
   busy = true;
-  el.handleNext.disabled = true;
-  el.handleNext.textContent = 'Creating…';
+  setBusy(el.handleNext, true);
   try {
     const r = await account.claim(ticket, handleCheck.handle);
     if (r.status === 'in') done(r.player.handle, r.claimed, true);
@@ -437,9 +484,8 @@ el.handleForm.addEventListener('submit', async (e) => {
       show('email', 'back');
       msg(el.emailError, ae.message, 'error');
     } else setHandleStatus(ae.message, 'error');
-    el.handleNext.disabled = false;
-    el.handleNext.textContent = handleCheck ? `Create @${handleCheck.handle}` : 'Continue';
   } finally {
+    setBusy(el.handleNext, false);
     busy = false;
   }
 });

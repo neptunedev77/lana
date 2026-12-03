@@ -172,20 +172,19 @@
           </button>
           <ol class="final-list" id="final-list"></ol>
         </div>
-        <div class="invite card" id="invite" hidden>
+        <div class="invite" id="invite" hidden>
+          <span class="invite-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5h10a1 1 0 0 1 1 1v14.2a.5.5 0 0 1-.8.4L12 16.5l-5.2 3.6a.5.5 0 0 1-.8-.4V5.5a1 1 0 0 1 1-1z" /></svg></span>
           <div class="invite-text">
             <b>Keep your scores</b>
-            <span>Save the games you’ve played, get on the leaderboard and have your own profile. Just an email, no password.</span>
+            <span>Save your games, join the leaderboard. Just an email.</span>
           </div>
-          <div class="invite-actions">
-            <button class="btn primary" type="button" id="invite-yes">Save my progress</button>
-            <button class="link" type="button" id="invite-no">Not now</button>
-          </div>
+          <button class="invite-go" type="button" id="invite-yes">Save progress</button>
+          <button class="invite-x" type="button" id="invite-no" aria-label="Not now" title="Not now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg></button>
         </div>
         <div class="final-save">
           <p class="status" id="final-status"></p>
           <div class="final-save-actions">
-            <button class="link strong" type="button" id="final-signin" hidden>Log in to save it</button>
+            <button class="save-chip" type="button" id="final-signin" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5h10a1 1 0 0 1 1 1v14.2a.5.5 0 0 1-.8.4L12 16.5l-5.2 3.6a.5.5 0 0 1-.8-.4V5.5a1 1 0 0 1 1-1z" /></svg>Log in to save this score</button>
             <button class="link" type="button" id="final-retry" hidden>Try again</button>
             <button class="link" type="button" id="final-board">Leaderboard</button>
           </div>
@@ -303,7 +302,10 @@
               <p class="auth-msg" id="email-error" role="alert"></p>
               <button class="btn primary big" type="submit" id="email-next">Send me a code</button>
               <div class="auth-or" id="google-or" hidden><span>or</span></div>
-              <div class="google-slot" id="google-slot" hidden></div>
+              <button class="btn big google-btn" type="button" id="google-btn" hidden>
+                <svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
+                <span>Continue with Google</span>
+              </button>
             </form>
 
             <form class="auth-step" data-step="code" id="code-form" novalidate hidden>

@@ -2,7 +2,7 @@
  * POST /api/auth: signing in and signing up, one step per call.
  *  {step:'send',   email}                    → emails a 6-digit code               → {sent:true}
  *  {step:'verify', email, code, deviceId}    → checks it                           → signed in, or a ticket to pick an @
- *  {step:'google', credential, deviceId}     → "Sign in with Google"               → the same
+ *  {step:'google', accessToken, deviceId}    → "Continue with Google"              → the same (or {credential}: an ID token)
  *  {step:'claim',  ticket, handle, deviceId} → creates the account with that @     → signed in
  * Signed in: {status:'in', player, claimed} plus the session cookie. New: {status:'new', ticket, email}.
  * Signing in moves the games this device played as a guest to the account (`claimed` says how many).
@@ -15,7 +15,7 @@ import { hit, isLimited, minutesLeft, registerBlocked } from './_lib/ratelimit.j
 import { startSession } from './_lib/session.js';
 import { cleanDeviceId } from './_lib/stats.js';
 
-type Body = { step: string; email: string; code: string; credential: string; ticket: string; handle: string; deviceId: string };
+type Body = { step: string; email: string; code: string; credential: string; accessToken: string; ticket: string; handle: string; deviceId: string };
 
 /** Signs the player in here, bringing this device's guest games along. */
 async function signIn(req: Request, made: Player, rawDeviceId: unknown): Promise<Response> {
@@ -69,9 +69,10 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   if (b.step === 'google') {
-    if (typeof b.credential !== 'string' || !b.credential) return fail(400, 'google', 'Google sign-in didn’t finish');
+    const token = typeof b.accessToken === 'string' && b.accessToken ? { kind: 'access' as const, token: b.accessToken } : typeof b.credential === 'string' && b.credential ? { kind: 'id' as const, token: b.credential } : null;
+    if (!token || token.token.length > 4096) return fail(400, 'google', 'Google sign-in didn’t finish');
     if (await isLimited('ipFail', ip)) return later(await minutesLeft('ipFail', ip));
-    const email = await verifyGoogle(b.credential).catch(() => null);
+    const email = await verifyGoogle(token).catch(() => null);
     if (!email) {
       await hit('ipFail', ip);
       return fail(401, 'google', 'Google sign-in didn’t work. Try again, or use your email');

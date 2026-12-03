@@ -124,8 +124,9 @@ export const account = {
     return this.signedIn(await call<AuthReply>('/api/auth', { step: 'verify', email, code, deviceId: myDeviceId() }));
   },
 
-  async google(credential: string) {
-    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'google', credential, deviceId: myDeviceId() }));
+  /** An access token from Google's sign-in popup (our own "Continue with Google" button). */
+  async google(accessToken: string) {
+    return this.signedIn(await call<AuthReply>('/api/auth', { step: 'google', accessToken, deviceId: myDeviceId() }));
   },
 
   /** A new email picks its @: the account is made, signed in, with this device's guest games. */
@@ -172,7 +173,7 @@ export const account = {
   },
 };
 
-// ───────────────────────── "save your progress": offered after a guest's 2nd game, never the 1st
+// ───────────────────────── "save your progress": after a guest's 2nd game (never the 1st), then every 5 games
 
 const INVITE_KEY = 'lana.invite';
 export const invite = {
@@ -192,17 +193,14 @@ export const invite = {
       /* private mode */
     }
   },
-  /** Counts a finished guest game. True when this one should end with the invite. */
+  /** Counts a finished guest game. True when this one ends with the invite: the 2nd, then every 5th after. */
   countGame(): boolean {
     const v = this.read();
     v.games++;
+    const show = v.games >= v.next;
+    if (show) v.next = v.games + 5;
     this.write(v);
-    return v.games >= v.next;
-  },
-  /** "Not now": ask again three games later. */
-  later() {
-    const v = this.read();
-    this.write({ games: v.games, next: v.games + 3 });
+    return show;
   },
   reset() {
     try {

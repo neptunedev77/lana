@@ -1418,6 +1418,7 @@ a:focus-visible {
 }
 .auth-stage {
   /* Slight inset room so focus rings aren't clipped while steps slide. */
+  position: relative;
   margin: 0 -6px;
   padding: 4px 6px 2px;
   overflow: hidden;
@@ -1430,22 +1431,47 @@ a:focus-visible {
 .auth-step[hidden] {
   display: none;
 }
+/* Steps: the new one slides a little and fades in just after the old one starts fading out on top. */
 .auth-step.in-fwd {
-  animation: step-in-fwd 0.36s var(--ease) both;
+  animation: step-in-fwd 0.34s cubic-bezier(0.22, 0.8, 0.24, 1) 0.06s both;
 }
 .auth-step.in-back {
-  animation: step-in-back 0.36s var(--ease) both;
+  animation: step-in-back 0.34s cubic-bezier(0.22, 0.8, 0.24, 1) 0.06s both;
+}
+.auth-step.out-fwd,
+.auth-step.out-back {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  right: 6px;
+  pointer-events: none;
+  animation: step-out-fwd 0.2s ease-in both;
+}
+.auth-step.out-back {
+  animation-name: step-out-back;
 }
 @keyframes step-in-fwd {
   from {
     opacity: 0;
-    transform: translateX(22px);
+    transform: translateX(14px);
   }
 }
 @keyframes step-in-back {
   from {
     opacity: 0;
-    transform: translateX(-22px);
+    transform: translateX(-14px);
+  }
+}
+@keyframes step-out-fwd {
+  to {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+@keyframes step-out-back {
+  to {
+    opacity: 0;
+    transform: translateX(10px);
   }
 }
 /* Header: back button and titles on one row, never on top of each other. */
@@ -2744,7 +2770,7 @@ a:focus-visible {
 }
 .auth-alt[hidden],
 .auth-or[hidden],
-.google-slot[hidden] {
+.google-btn[hidden] {
   display: none;
 }
 .auth-or {
@@ -2762,11 +2788,50 @@ a:focus-visible {
   height: 1px;
   background: rgb(236 220 197 / 0.1);
 }
-.google-slot {
-  display: flex;
-  justify-content: center;
-  min-height: 44px;
-  color-scheme: light;
+/* Continue with Google: same shape as the other buttons, a quiet dark surface and Google's own G. */
+.google-btn {
+  width: 100%;
+  font-size: 16.5px;
+  background: rgb(255 244 228 / 0.04);
+  border-color: rgb(236 220 197 / 0.16);
+}
+.google-btn:hover {
+  background: rgb(255 244 228 / 0.08);
+}
+.g-logo {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+/* A button that's working: its label fades and a small ring turns in its place (no size change). */
+.btn.is-busy {
+  color: transparent;
+  opacity: 1;
+}
+.btn.is-busy > * {
+  opacity: 0;
+}
+.btn.is-busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid rgb(42 26 32 / 0.2);
+  border-top-color: #2a1a20;
+  animation: spin 0.7s linear infinite;
+}
+.btn:not(.primary).is-busy::after {
+  border-color: rgb(241 228 210 / 0.18);
+  border-top-color: var(--text);
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* The emailed code shows its digits (a PIN showed dots). */
@@ -2783,48 +2848,166 @@ a:focus-visible {
   margin-top: -2px;
 }
 
-/* Results: the invite to keep scores, after a guest's 2nd game. Quiet, and easy to say no to. */
+/* Results: the invite to keep scores (a guest's 2nd game, then every 5). One slim row, easy to say no to. */
 .invite {
-  padding: 16px 18px;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 12px;
-  animation: invite-in 0.5s var(--ease) both;
+  padding: 10px 8px 10px 12px;
+  border-radius: var(--r);
+  background: linear-gradient(180deg, rgb(232 176 98 / 0.1), rgb(232 176 98 / 0.05));
+  border: 1px solid rgb(232 176 98 / 0.22);
+  animation: invite-in 0.45s var(--ease) both;
 }
 .invite[hidden] {
   display: none;
 }
+.invite-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgb(232 176 98 / 0.14);
+  color: var(--candle);
+}
+.invite-icon svg,
+.save-chip svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
 .invite-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1px;
 }
 .invite-text b {
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 15.5px;
   font-weight: 650;
+  line-height: 1.25;
 }
 .invite-text span {
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.35;
   color: var(--muted);
 }
-.invite-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+.invite-go {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--pill);
+  background: #ecdcc5;
+  color: #2a1a20;
+  font: 600 13.5px var(--font-body);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform 0.18s var(--spring),
+    background-color 0.2s;
 }
-.invite-actions .link {
-  font-size: 14px;
+.invite-go:hover {
+  background: #f4e7d4;
+}
+.invite-go:active,
+.invite-x:active,
+.save-chip:active {
+  transform: scale(0.96);
+}
+.invite-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.invite-x:hover {
+  background: rgb(255 244 228 / 0.07);
+  color: var(--text);
+}
+.invite-x svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.invite-go:focus-visible,
+.invite-x:focus-visible,
+.save-chip:focus-visible {
+  outline: 2px solid var(--candle);
+  outline-offset: 2px;
+}
+@media (max-width: 380px) {
+  .invite-text span {
+    display: none;
+  }
 }
 @keyframes invite-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
 }
+
+/* After a guest's other games: a clear but small "save this" chip, candle-tinted. */
+.save-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 2px 4px;
+  padding: 0 14px 0 12px;
+  border: 1px solid rgb(232 176 98 / 0.32);
+  border-radius: var(--pill);
+  background: rgb(232 176 98 / 0.1);
+  color: var(--candle);
+  font: 600 13.5px var(--font-body);
+  cursor: pointer;
+  animation: invite-in 0.45s var(--ease) both;
+  transition:
+    transform 0.18s var(--spring),
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.save-chip[hidden] {
+  display: none;
+}
+.save-chip:hover {
+  background: rgb(232 176 98 / 0.16);
+  border-color: rgb(232 176 98 / 0.5);
+}
+.save-chip svg {
+  width: 16px;
+  height: 16px;
+}
+.final-save-actions {
+  align-items: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .invite {
+  .invite,
+  .save-chip,
+  .auth-step.out-fwd,
+  .auth-step.out-back {
     animation: none;
   }
 }

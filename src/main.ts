@@ -459,7 +459,7 @@ async function showFinal() {
   if (!ACCOUNTS) setStatus('Leaderboard coming soon');
   else if (!token) setStatus('Played offline – not on the leaderboard');
   else if (!account.player) {
-    // A guest: from the 2nd game on, the invite to keep their scores (never after the 1st).
+    // A guest: the invite to keep their scores after the 2nd game, then every 5 (never after the 1st).
     setStatus('Guest game – not on the leaderboard');
     if (invite.countGame()) inviteCard.hidden = false;
     else ui.finalSignin.hidden = false;
@@ -591,7 +591,6 @@ function signInFromResults() {
 ui.finalSignin.addEventListener('click', signInFromResults);
 $('invite-yes').addEventListener('click', signInFromResults);
 $('invite-no').addEventListener('click', () => {
-  invite.later();
   inviteCard.hidden = true;
   ui.finalSignin.hidden = false;
 });
