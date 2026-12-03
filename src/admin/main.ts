@@ -209,14 +209,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 }
 
 /** A horizontal bar list: one measure, one hue, the value written beside each bar. */
-function bars(target: HTMLElement, rows: [string, number][], empty = 'Nothing yet') {
+function bars(target: HTMLElement, rows: [string, number][], empty = 'Nothing yet', unit = '') {
   target.replaceChildren();
   const max = Math.max(0, ...rows.map((r) => r[1]));
   if (!max) return target.append(el('p', 'sub', empty));
   const total = rows.reduce((n, r) => n + r[1], 0);
   for (const [label, n] of rows) {
     const row = el('div', 'bar-row');
-    row.title = `${label}: ${fmt(n)} (${pct(n, total)})`;
+    row.title = `${label}: ${fmt(n)}${unit} (${pct(n, total)})`;
     const track = el('div', 'bar-track');
     const fill = el('div', 'bar-fill');
     // Zero draws no bar at all; anything else at least a sliver, so it reads as 'some'.
@@ -635,7 +635,7 @@ function renderOverview() {
 
   const cs = prefixed('country:');
   const LIMIT = 6;
-  bars($('countries'), (countriesAll ? cs : cs.slice(0, LIMIT)).map(([k, v]) => [country(k), v]));
+  bars($('countries'), (countriesAll ? cs : cs.slice(0, LIMIT)).map(([k, v]) => [country(k), v]), 'Nothing yet', ' opens');
   const more = $<HTMLButtonElement>('countries-more');
   more.hidden = cs.length <= LIMIT;
   more.textContent = countriesAll ? 'Fewer' : `All ${cs.length}`;
@@ -652,7 +652,7 @@ function renderOverview() {
       const seg = el('span');
       seg.style.flex = String(v);
       seg.className = `seg-${i % 3}`;
-      seg.title = `${deviceLabel(k)}: ${fmt(v)}`;
+      seg.title = `${deviceLabel(k)}: ${fmt(v)} opens`;
       bar.append(seg);
       const key = el('span', 'key');
       const sw = el('i', `seg-${i % 3}`);
@@ -661,7 +661,7 @@ function renderOverview() {
     });
     split.append(bar, keys);
   }
-  bars($('sources'), prefixed('src:').slice(0, 4).map(([k, v]) => [label(k), v]));
+  bars($('sources'), prefixed('src:').slice(0, 4).map(([k, v]) => [label(k), v]), 'Nothing yet', ' opens');
 
   bars(
     $('drop'),
