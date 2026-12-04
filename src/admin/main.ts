@@ -1169,17 +1169,20 @@ sortHeaders<SSort>('ssort', () => sSort, (s) => (sSort = s), ['title', 'avg'], r
 type ASort = 'handle' | 'createdAt' | 'lastLogin' | 'lastPlayed' | 'logins' | 'games' | 'best' | 'avg';
 let aSort: { by: ASort; dir: 1 | -1 } = { by: 'createdAt', dir: -1 };
 let aQuery = '';
+/** Full emails by @, only while "Show emails" is on: fetched each time, never kept after a reload. */
+let fullEmails: Record<string, string> | null = null;
+const emailOf = (a: Account) => fullEmails?.[a.handle] ?? a.email;
 
 function renderAccounts() {
   const q = aQuery.toLowerCase();
-  const list = accounts.filter((a) => matches(q, a.handle, `@${a.handle}`, a.email, VIA_NAMES[a.via] ?? a.via));
+  const list = accounts.filter((a) => matches(q, a.handle, `@${a.handle}`, emailOf(a), VIA_NAMES[a.via] ?? a.via));
   const { by, dir } = aSort;
   list.sort((a, b) => (by === 'handle' ? a.handle.localeCompare(b.handle) : a[by] - b[by]) * dir);
   const google = accounts.filter((a) => a.via === 'google').length;
   const played = accounts.filter((a) => a.games > 0).length;
   $('accounts-sub').textContent = aQuery
     ? `${fmt(list.length)} of ${fmt(accounts.length)} accounts`
-    : `${fmt(accounts.length)} accounts, all time · ${fmt(accounts.length - google)} email, ${fmt(google)} Google · ${fmt(played)} have saved games · emails are partly hidden`;
+    : `${fmt(accounts.length)} accounts, all time · ${fmt(accounts.length - google)} email, ${fmt(google)} Google · ${fmt(played)} have saved games${fullEmails ? '' : ' · emails are partly hidden'}`;
   $('accounts-empty').hidden = accounts.length > 0;
   markSort('asort', aSort);
   const tbody = $('accounts').querySelector('tbody')!;
@@ -1188,7 +1191,14 @@ function renderAccounts() {
   for (const a of list) {
     const tr = el('tr');
     const who = el('td', 'acct-cell');
-    who.append(el('span', 'strong', `@${a.handle}`), el('span', 'sub mono', a.email));
+    const full = fullEmails?.[a.handle];
+    let mail: HTMLElement;
+    if (full) {
+      // A mailto link, to write to them from your own email app.
+      mail = el('a', 'sub mono mail', full);
+      (mail as HTMLAnchorElement).href = `mailto:${full}`;
+    } else mail = el('span', 'sub mono', a.email);
+    who.append(el('span', 'strong', `@${a.handle}`), mail);
     const via = el('td');
     via.append(el('span', `via ${a.via}`, VIA_NAMES[a.via] ?? a.via));
     tr.append(
@@ -1206,6 +1216,28 @@ function renderAccounts() {
     tbody.append(tr);
   }
 }
+const emailsBtn = $<HTMLButtonElement>('show-emails');
+function setEmails(list: Record<string, string> | null) {
+  fullEmails = list;
+  emailsBtn.textContent = list ? 'Hide emails' : 'Show emails';
+  emailsBtn.setAttribute('aria-pressed', String(!!list));
+  renderAccounts();
+}
+emailsBtn.addEventListener('click', async () => {
+  if (fullEmails) return setEmails(null);
+  emailsBtn.disabled = true;
+  emailsBtn.textContent = 'Loading…';
+  try {
+    const res = await fetch('/api/admin?emails=1', { cache: 'no-store', credentials: 'same-origin' });
+    if (!res.ok) throw new Error(String(res.status));
+    setEmails(((await res.json()) as { emails: Record<string, string> }).emails);
+  } catch {
+    setEmails(null);
+    emailsBtn.textContent = 'Couldn’t load emails · try again';
+  } finally {
+    emailsBtn.disabled = false;
+  }
+});
 $<HTMLInputElement>('a-search').addEventListener('input', (e) => {
   aQuery = (e.target as HTMLInputElement).value.trim();
   renderAccounts();

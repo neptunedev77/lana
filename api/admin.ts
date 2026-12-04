@@ -3,6 +3,7 @@
  *  POST   /api/admin {password} → signs in: an HttpOnly cookie that lasts 90 days on this browser.
  *  GET    /api/admin?days=1..60 → daily counters, unique visitors and finished games (UTC dates, newest first),
  *                                 plus every account (newest first, emails masked).
+ *  GET    /api/admin?emails=1     → every account's full email, by @ (the "Show emails" button).
  *  DELETE /api/admin            → signs out.
  * The password is the LANA_ADMIN_PASSWORD env var (LANA_ADMIN_KEY also works). Without one set,
  * every call answers 404, as if there were nothing here. Changing the password signs every browser out.
@@ -11,7 +12,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { body, clientIp, cookies, fail, isSecure, json, secret } from './_lib/http.js';
 import { hit, isLimited } from './_lib/ratelimit.js';
 import { redis } from './_lib/redis.js';
-import { listAccounts } from './_lib/players.js';
+import { accountEmails, listAccounts } from './_lib/players.js';
 import { day, gamesKey, type GameLog, visitorsKey } from './_lib/stats.js';
 
 const COOKIE = 'lana_admin';
@@ -71,8 +72,10 @@ export async function GET(req: Request): Promise<Response> {
   const pw = password();
   if (!pw) return fail(404, 'missing', 'Not found');
   if (!signedIn(req, pw)) return fail(401, 'signin', 'Sign in');
+  const params = new URL(req.url).searchParams;
+  if (params.get('emails') === '1') return json({ emails: await accountEmails() }, 200, { 'cache-control': 'no-store' });
   // Up to 60: the page asks for twice the range it shows, to compare with the period before.
-  const days = Math.min(60, Math.max(1, Number(new URL(req.url).searchParams.get('days')) || 7));
+  const days = Math.min(60, Math.max(1, Number(params.get('days')) || 7));
   const r = redis();
   const accountsP = listAccounts();
   const out = await Promise.all(

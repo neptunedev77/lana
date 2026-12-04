@@ -633,6 +633,13 @@ tr.detail td {
   background: var(--bg);
   min-width: min(260px, 100%);
 }
+a.mail {
+  color: var(--candle);
+  text-decoration: none;
+}
+a.mail:hover {
+  text-decoration: underline;
+}
 .empty[hidden] {
   display: none;
 }

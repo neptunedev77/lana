@@ -460,10 +460,10 @@ describe('shared cards', () => {
 
 
 describe('admin stats', () => {
-  const call = async (method: 'GET' | 'POST' | 'DELETE', opts: { body?: unknown; cookie?: string; ip?: string } = {}) => {
+  const call = async (method: 'GET' | 'POST' | 'DELETE', opts: { body?: unknown; cookie?: string; ip?: string; query?: string } = {}) => {
     const mod = await import('../../api/admin.ts');
     return mod[method](
-      new Request('https://lana.example/api/admin?days=2', {
+      new Request(`https://lana.example/api/admin?${opts.query ?? 'days=2'}`, {
         method,
         headers: { 'content-type': 'application/json', cookie: opts.cookie ?? '', 'x-forwarded-for': opts.ip ?? '10.9.9.9' },
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
@@ -501,6 +501,18 @@ describe('admin stats', () => {
     // A new password signs every browser out.
     process.env.LANA_ADMIN_PASSWORD = 'a different password';
     expect((await call('GET', { cookie })).status).toBe(401);
+  });
+
+  it('gives full emails only when asked, and only when signed in', async () => {
+    process.env.LANA_ADMIN_PASSWORD = 'my own password';
+    await signUp('ana', 'ana@example.com');
+    expect((await call('GET', { query: 'emails=1' })).status).toBe(401);
+    const cookie = ((await call('POST', { body: { password: 'my own password' } })).headers.get('set-cookie') ?? '').split(';')[0];
+    const list = (await (await call('GET', { cookie })).json()) as { accounts: { handle: string; email: string }[] };
+    expect(list.accounts.find((a) => a.handle === 'ana')?.email).toBe('an•••@example.com');
+    const full = await call('GET', { cookie, query: 'emails=1' });
+    expect(full.headers.get('cache-control')).toBe('no-store');
+    expect(((await full.json()) as { emails: Record<string, string> }).emails).toEqual({ ana: 'ana@example.com' });
   });
 
   it('blocks an IP after too many wrong passwords', async () => {

@@ -140,6 +140,13 @@ export function maskEmail(email: string) {
   return `${user.slice(0, Math.min(2, Math.max(1, user.length - 1)))}•••@${domain}`;
 }
 
+/** Every account's full email, by @, for the admin's "Show emails" (asked for only when needed). */
+export async function accountEmails(limit = 1000): Promise<Record<string, string>> {
+  const ids = await redis().zrevrange(ACCOUNTS, 0, limit - 1);
+  const players = await Promise.all(ids.map(({ member }) => getPlayer(member)));
+  return Object.fromEntries(players.flatMap((p) => (p ? [[p.handle, p.email]] : [])));
+}
+
 /** The newest accounts first, for the admin (emails masked). */
 export async function listAccounts(limit = 1000) {
   const ids = await redis().zrevrange(ACCOUNTS, 0, limit - 1);
