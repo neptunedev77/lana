@@ -15,14 +15,32 @@ export interface AudioSource {
  */
 const bytes = new Map<string, Promise<ArrayBuffer>>();
 const MAX_CACHED = 24;
+/**
+ * A stalled download or decode gives up instead of waiting forever (a weak mobile signal can leave a
+ * request hanging with no error). The cached attempt is dropped, so the next try starts afresh.
+ */
+const FETCH_MS = 15_000;
+const DECODE_MS = 10_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let t = 0;
+  return Promise.race([
+    p,
+    new Promise<never>((_, reject) => (t = window.setTimeout(() => reject(new Error(`${what} timed out`)), ms))),
+  ]).finally(() => clearTimeout(t));
+}
 
 function fetchBytes(url: string): Promise<ArrayBuffer> {
   let p = bytes.get(url);
   if (!p) {
-    p = fetch(url, { mode: 'cors' }).then((res) => {
-      if (!res.ok) throw new Error(`audio HTTP ${res.status}`);
-      return res.arrayBuffer();
-    });
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), FETCH_MS);
+    p = fetch(url, { mode: 'cors', signal: ctl.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`audio HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .finally(() => clearTimeout(t));
     p.catch(() => bytes.delete(url));
     bytes.set(url, p);
     while (bytes.size > MAX_CACHED) bytes.delete(bytes.keys().next().value!);
@@ -39,7 +57,8 @@ async function fetchDecode(url: string, signal: AbortSignal): Promise<AudioBuffe
   const data = await fetchBytes(url);
   if (signal.aborted) throw new DOMException('aborted', 'AbortError');
   const ctx = engine.ctx ?? new OfflineAudioContext(2, 44100, 44100);
-  return ctx.decodeAudioData(data.slice(0)); // decode detaches its input: keep the cached copy
+  // Decode detaches its input: keep the cached copy.
+  return withTimeout(ctx.decodeAudioData(data.slice(0)), DECODE_MS, 'audio decode');
 }
 
 /** Fresh preview URL for the same pinned track (spec §7.4). Our API first, then iTunes directly. */

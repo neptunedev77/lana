@@ -12,7 +12,7 @@ import './styles/base.css';
 
 import { accuracy, eraPosition, nextRank, points, RANKS, rankTitle, ROUND_SECONDS, ROUNDS, roundGrade, roundVerdict } from '../shared/scoring.ts';
 import type { GameSpec, RoundResult, Song } from '../shared/types.ts';
-import { fetchCard, newGame, sendCard } from './api/client.ts';
+import { fetchCard, localGame, newGame, sendCard } from './api/client.ts';
 import { account, ApiError, invite, pending, pendingFrom, type PendingScore, placeOf, submitScore } from './api/account.ts';
 import { invalidateBoards, nav, openAuth, openBoard, renderWho } from './screens/account.ts';
 import { handleFromPath, renderProfile } from './screens/profile.ts';
@@ -257,6 +257,9 @@ function prepareNextGame() {
   nextGame.catch(() => (nextGame = null));
 }
 
+/** Longest wait for round 1's song before Play comes back with "try again". */
+const FIRST_ROUND_MS = 30_000;
+
 /** How far this game got into round 1, so each step is counted once (see the admin's "Round 1" card). */
 const funnel = { heard: false, touched: false };
 
@@ -273,7 +276,12 @@ async function startGame() {
   table.loading = true;
   total = 0;
   swaps = [];
-  const spec = await (nextGame ?? newGame(local.recentSongs));
+  let spec: GameSpec;
+  try {
+    spec = await (nextGame ?? newGame(local.recentSongs));
+  } catch {
+    spec = localGame(local.recentSongs);
+  }
   nextGame = null;
   if (seq !== gameSeq) return;
   const songs = spec.rounds.map((r) => SONG_BY_ID.get(r.songId)!);
@@ -285,7 +293,11 @@ async function startGame() {
   preload(1);
   spec.rounds.slice(2).forEach((r) => prefetch(SONG_BY_ID.get(r.songId)!));
   try {
-    await buffers[0];
+    // However the download goes, Play never stays greyed out: past this, it's "try again".
+    await Promise.race([
+      buffers[0],
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('round 1 took too long')), FIRST_ROUND_MS)),
+    ]);
     covers[0] = await coverPromises[0];
   } catch (e) {
     console.error(e);
