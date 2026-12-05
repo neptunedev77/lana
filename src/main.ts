@@ -43,6 +43,9 @@ const ui = {
   homeHint: $('home-hint'),
   dots: [...$('dots').children] as HTMLElement[],
   timer: $('timer'),
+  timerNum: $('timer-num'),
+  playLabel: $('play-label'),
+  introSub: $('intro-sub'),
   total: $('total'),
   fader: $('fader'),
   handle: $('fader-handle'),
@@ -263,6 +266,13 @@ const FIRST_ROUND_MS = 30_000;
 /** How far this game got into round 1, so each step is counted once (see the admin's "Round 1" card). */
 const funnel = { heard: false, touched: false };
 
+/** While round 1's song downloads, Play says so: greyed out with no word looked broken on slow phones. */
+function playLoading(on: boolean) {
+  ui.play.disabled = on;
+  ui.play.classList.toggle('is-loading', on);
+  ui.playLabel.textContent = on ? 'Loading the record…' : 'Play';
+}
+
 async function startGame() {
   if (phase !== 'home' && phase !== 'final' && phase !== 'profile') return;
   engine.unlock(); // inside the tap (spec §7.1)
@@ -271,7 +281,7 @@ async function startGame() {
   track('play');
   funnel.heard = funnel.touched = false;
   const seq = ++gameSeq;
-  ui.play.disabled = true;
+  playLoading(true);
   ui.homeHint.textContent = '';
   table.loading = true;
   total = 0;
@@ -303,7 +313,7 @@ async function startGame() {
     console.error(e);
     track('audio_error');
     table.loading = false;
-    ui.play.disabled = false;
+    playLoading(false);
     ui.homeHint.textContent = 'The record player needs a connection. Try again.';
     go('home');
     return;
@@ -313,7 +323,7 @@ async function startGame() {
   });
   if (seq !== gameSeq) return;
   table.loading = false;
-  ui.play.disabled = false;
+  playLoading(false);
   startRound(0);
 }
 
@@ -364,7 +374,7 @@ async function startRound(i: number) {
     d.classList.toggle('done', k < i);
     d.classList.toggle('current', k === i);
   });
-  ui.timer.textContent = String(ROUND_SECONDS);
+  ui.timerNum.textContent = String(ROUND_SECONDS);
   ui.timer.classList.remove('low');
   ui.total.textContent = String(total);
   ui.lock.disabled = true;
@@ -389,6 +399,17 @@ async function startRound(i: number) {
     );
   });
   preload(i);
+  // Past the intro with the song still on its way: say so, so locked controls don't look broken.
+  ui.introSub.textContent = 'listen closely';
+  ui.intro.classList.remove('is-loading');
+  let ready = false;
+  void buffers[i]!.then(() => (ready = true), () => {});
+  void skip.then(() => {
+    if (!ready && phase === 'intro' && roundIdx === i && seq === gameSeq) {
+      ui.introSub.textContent = 'loading the song…';
+      ui.intro.classList.add('is-loading');
+    }
+  });
   const [buffer] = await Promise.all([buffers[i]!, skip]);
   if (phase !== 'intro' || roundIdx !== i || seq !== gameSeq) return;
   go('playing');
@@ -1139,7 +1160,7 @@ function frame(now: number) {
     if (!pausedAt) {
       const left = Math.max(0, ROUND_SECONDS - elapsedMs(now) / 1000);
       const shown = String(Math.ceil(left));
-      if (ui.timer.textContent !== shown) ui.timer.textContent = shown;
+      if (ui.timerNum.textContent !== shown) ui.timerNum.textContent = shown;
       ui.timer.classList.toggle('low', left <= 10);
       if (left <= 0) lockIn(); // auto-lock at 0, no extra penalty
       // Watchdog: audio clock must advance.

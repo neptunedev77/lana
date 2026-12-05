@@ -155,6 +155,14 @@ a {
   cursor: default;
   transform: none;
 }
+/* Play while round 1's song downloads: a slow breath, not a dead button. */
+.btn.is-loading:disabled {
+  opacity: 0.8;
+  animation: card-wait 0.9s ease-in-out infinite alternate;
+}
+.btn.is-loading .play-icon {
+  display: none;
+}
 .play-icon {
   width: 20px;
   height: 20px;
@@ -344,6 +352,13 @@ a:focus-visible {
     color 0.3s,
     background-color 0.3s;
 }
+.timer small {
+  margin-left: 3px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
 .timer.low {
   color: #f08a8f;
   border-color: rgb(193 18 31 / 0.45);
@@ -481,7 +496,7 @@ a:focus-visible {
   display: grid;
   place-items: center;
   width: 64px; /* as wide as the fader, so it's an easy thumb target */
-  height: 30px;
+  height: 44px;
   padding: 0;
   border-radius: 10px;
   border: 1px solid rgb(196 154 94 / 0.16);
@@ -695,6 +710,9 @@ a:focus-visible {
   font-size: 14px;
   font-style: italic;
   color: var(--muted);
+}
+.intro.is-loading .intro-sub {
+  animation: card-wait 0.9s ease-in-out infinite alternate;
 }
 
 /* "Original speed": lights up inside the player card when the needle drops on the true speed. */
@@ -1020,10 +1038,23 @@ a:focus-visible {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums lining-nums;
 }
+.ticket-pct {
+  display: inline-flex;
+  flex-direction: column;
+}
 .ticket-pct small {
   font-size: 20px;
   font-weight: 500;
   opacity: 0.6;
+}
+.ticket-pct .pct-label {
+  margin-top: 3px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .ticket-verdict {
   font-family: var(--font-display);

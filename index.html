@@ -42,7 +42,7 @@
           <p class="best" id="home-best">five songs · one record · listen closely</p>
           <button class="btn primary big" id="play" type="button">
             <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
-            Play
+            <span id="play-label">Play</span>
           </button>
           <p class="hint" id="home-hint"></p>
           <p class="who" id="who"></p>
@@ -65,7 +65,7 @@
       <section class="screen" id="game" aria-label="Round">
         <div class="topbar">
           <div class="dots" id="dots" aria-label="Rounds"><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="timer" id="timer" aria-live="off">60</div>
+          <div class="timer" id="timer" aria-live="off" title="Seconds left"><span id="timer-num">60</span><small>sec</small></div>
           <div class="topbar-right">
             <div class="total"><span id="total">0</span><small>pts</small></div>
             <button class="pause-btn" id="pause-btn" type="button" aria-label="Pause">
@@ -107,7 +107,7 @@
 
         <div class="intro card" id="intro">
           <p class="intro-round" id="intro-round">Round 1 of 5</p>
-          <p class="intro-sub">listen closely</p>
+          <p class="intro-sub" id="intro-sub">listen closely</p>
         </div>
 
         <div class="result card" id="result" aria-live="polite">
@@ -120,7 +120,7 @@
               <p class="ticket-title" id="result-title"></p>
               <div class="ticket-score">
                 <span class="ticket-grade" id="grade">A</span>
-                <span class="ticket-pct"><span id="result-pct">0.0</span><small>%</small></span>
+                <span class="ticket-pct"><span class="pct-num"><span id="result-pct">0.0</span><small>%</small></span><span class="pct-label">how close</span></span>
               </div>
               <p class="ticket-verdict" id="detail"></p>
             </div>
@@ -398,7 +398,8 @@
           <ol class="steps">
             <li><span>1</span><p><strong>Listen.</strong> The record plays at the wrong speed.</p></li>
             <li><span>2</span><p><strong>Adjust.</strong> Slide the fader until it sounds right. The small arrows fine-tune it.</p></li>
-            <li><span>3</span><p><strong>Lock it in.</strong> When it sounds right, lock it in. Five songs, one score.</p></li>
+            <li><span>3</span><p><strong>Lock it in.</strong> When it sounds right, lock it in before the 60 seconds run out.</p></li>
+            <li><span>4</span><p><strong>Score.</strong> The % is how close you got to the real speed. 100% is perfect, worth 1000 points. Five songs, 5000 in all.</p></li>
           </ol>
           <button class="btn primary big" type="button" id="how-close">Got it</button>
         </div>
